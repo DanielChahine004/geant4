@@ -74,6 +74,9 @@ class G4QMDMeanField
 
     G4double calPauliBlockingFactor(G4int);
 
+    // fills the per-participant arrays below
+    void CacheParticipants();
+
   private:
 
     G4QMDSystem* system;
@@ -111,6 +114,14 @@ class G4QMDMeanField
     std::vector<G4ThreeVector> ffr;
     std::vector<G4ThreeVector> ffp;
     std::vector<G4double> rh3d;
+
+    // per-participant quantities, filled at the start of each pass over the system
+    std::vector<G4ThreeVector> partR;
+    std::vector<G4LorentzVector> partP4;
+    std::vector<G4int> partCharge;
+    std::vector<G4int> partNuc;
+    std::vector<G4int> partBaryon;
+    std::vector<G4double> partPotential;
 };
 
 #endif

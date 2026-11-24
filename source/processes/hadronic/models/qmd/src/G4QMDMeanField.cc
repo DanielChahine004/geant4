@@ -124,6 +124,26 @@ void G4QMDMeanField::SetNucleus(G4QMDNucleus* aNucleus)
   aNucleus->CalEnergyAndAngularMomentumInCM();
 }
 
+void G4QMDMeanField::CacheParticipants()
+{
+  const G4int n = system->GetTotalNumberOfParticipant();
+  partR.resize(n);
+  partP4.resize(n);
+  partCharge.resize(n);
+  partNuc.resize(n);
+  partBaryon.resize(n);
+
+  for (G4int i = 0; i < n; ++i)
+  {
+    G4QMDParticipant* p = system->GetParticipant(i);
+    partR[i] = p->GetPosition();
+    partP4[i] = p->Get4Momentum();
+    partCharge[i] = p->GetChargeInUnitOfEplus();
+    partNuc[i] = p->GetNuc();
+    partBaryon[i] = p->GetBaryonNumber();
+  }
+}
+
 void G4QMDMeanField::Cal2BodyQuantities()
 {
   if (system->GetTotalNumberOfParticipant() < 2)
@@ -131,15 +151,17 @@ void G4QMDMeanField::Cal2BodyQuantities()
     return;
   }
 
+  CacheParticipants();
+
   for (G4int j = 1; j < system->GetTotalNumberOfParticipant(); ++j)
   {
-    G4ThreeVector rj = system->GetParticipant(j)->GetPosition();
-    G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
+    const G4ThreeVector& rj = partR[j];
+    const G4LorentzVector& p4j = partP4[j];
 
     for (G4int i = 0; i < j; ++i)
     {
-      G4ThreeVector ri = system->GetParticipant(i)->GetPosition();
-      G4LorentzVector p4i = system->GetParticipant(i)->Get4Momentum();
+      const G4ThreeVector& ri = partR[i];
+      const G4LorentzVector& p4i = partP4[i];
 
       G4ThreeVector rij = ri - rj;
       G4ThreeVector pij = (p4i - p4j).v();
@@ -162,11 +184,9 @@ void G4QMDMeanField::Cal2BodyQuantities()
       rbij[i][j] = gamma2_ij * rbrb;
       rbij[j][i] = -rbij[i][j];
 
-      pp2[i][j] =
-        pij2
-        + irelcr
-            * (-G4Pow::GetInstance()->powN(p4i.e() - p4j.e(), 2)
-               + gamma2_ij * G4Pow::GetInstance()->powN(((p4i.m2() - p4j.m2()) / eij), 2));
+      const G4double dij = p4i.e() - p4j.e();
+      const G4double mij = (p4i.m2() - p4j.m2()) / eij;
+      pp2[i][j] = pij2 + irelcr * (-(dij * dij) + gamma2_ij * (mij * mij));
       pp2[j][i] = pp2[i][j];
 
       // Gauss term
@@ -183,8 +203,8 @@ void G4QMDMeanField::Cal2BodyQuantities()
         rh1 = 0.0;
       }
 
-      G4int ibry = system->GetParticipant(i)->GetBaryonNumber();
-      G4int jbry = system->GetParticipant(j)->GetBaryonNumber();
+      G4int ibry = partBaryon[i];
+      G4int jbry = partBaryon[j];
 
       rha[i][j] = ibry * jbry * rh1;
       rha[j][i] = rha[i][j];
@@ -194,8 +214,8 @@ void G4QMDMeanField::Cal2BodyQuantities()
       G4double rrs2 = rr2[i][j] + epscl;
       G4double rrs = std::sqrt(rrs2);
 
-      G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-      G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
+      G4int icharge = partCharge[i];
+      G4int jcharge = partCharge[j];
 
       G4double xerf = 0.0;
       // T. K. add this protection. 5.8 is good enough for double
@@ -226,6 +246,8 @@ void G4QMDMeanField::Cal2BodyQuantities(G4int i)
 {
   G4ThreeVector ri = system->GetParticipant(i)->GetPosition();
   G4LorentzVector p4i = system->GetParticipant(i)->Get4Momentum();
+  G4int ibry = system->GetParticipant(i)->GetBaryonNumber();
+  G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
 
   for (G4int j = 0; j < system->GetTotalNumberOfParticipant(); ++j)
   {
@@ -258,10 +280,9 @@ void G4QMDMeanField::Cal2BodyQuantities(G4int i)
     rbij[i][j] = gamma2_ij * rbrb;
     rbij[j][i] = -rbij[i][j];
 
-    pp2[i][j] = pij2
-                + irelcr
-                    * (-G4Pow::GetInstance()->powN(p4i.e() - p4j.e(), 2)
-                       + gamma2_ij * G4Pow::GetInstance()->powN(((p4i.m2() - p4j.m2()) / eij), 2));
+    const G4double dij = p4i.e() - p4j.e();
+    const G4double mij = (p4i.m2() - p4j.m2()) / eij;
+    pp2[i][j] = pij2 + irelcr * (-(dij * dij) + gamma2_ij * (mij * mij));
     pp2[j][i] = pp2[i][j];
 
     // Gauss term
@@ -278,7 +299,6 @@ void G4QMDMeanField::Cal2BodyQuantities(G4int i)
       rh1 = 0.0;
     }
 
-    G4int ibry = system->GetParticipant(i)->GetBaryonNumber();
     G4int jbry = system->GetParticipant(j)->GetBaryonNumber();
 
     rha[i][j] = ibry * jbry * rh1;
@@ -289,7 +309,6 @@ void G4QMDMeanField::Cal2BodyQuantities(G4int i)
     G4double rrs2 = rr2[i][j] + epscl;
     G4double rrs = std::sqrt(rrs2);
 
-    G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
     G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
 
     G4double xerf = 0.0;
@@ -321,26 +340,41 @@ void G4QMDMeanField::CalGraduate()
   ffr.resize(system->GetTotalNumberOfParticipant());
   ffp.resize(system->GetTotalNumberOfParticipant());
   rh3d.resize(system->GetTotalNumberOfParticipant());
+  partPotential.resize(system->GetTotalNumberOfParticipant());
+
+  CacheParticipants();
 
   for (G4int i = 0; i < system->GetTotalNumberOfParticipant(); ++i)
   {
-    G4double rho3 = 0.0;
+    // the same sums as in GetPotential(i)
+    G4double rhoa = 0.0;
+    G4double rhos = 0.0;
+    G4double rhoc = 0.0;
+    G4int icharge = partCharge[i];
+    G4int inuc = partNuc[i];
     for (G4int j = 0; j < system->GetTotalNumberOfParticipant(); ++j)
     {
-      rho3 += rha[j][i];
+      rhoa += rha[j][i];
+      rhoc += rhe[j][i];
+      rhos += rha[j][i] * partNuc[j] * inuc * (1 - 2 * std::abs(partCharge[j] - icharge));
     }
-    rh3d[i] = G4Pow::GetInstance()->powA(rho3, pag);
+    rh3d[i] = G4Pow::GetInstance()->powA(rhoa, pag);
+    partPotential[i] =
+      c0 * rhoa + c3 * G4Pow::GetInstance()->powA(rhoa, gamm) + cs * rhos + cl * rhoc;
   }
 
   for (G4int i = 0; i < system->GetTotalNumberOfParticipant(); ++i)
   {
-    G4ThreeVector ri = system->GetParticipant(i)->GetPosition();
-    G4LorentzVector p4i = system->GetParticipant(i)->Get4Momentum();
+    const G4ThreeVector& ri = partR[i];
+    const G4LorentzVector& p4i = partP4[i];
 
     G4ThreeVector betai = p4i.v() / p4i.e();
 
+    G4int icharge = partCharge[i];
+    G4int inuc = partNuc[i];
+
     // R-JQMD
-    G4double Vi = GetPotential(i);
+    G4double Vi = partPotential[i];
     G4double p_zero = std::sqrt(p4i.e() * p4i.e() + 2 * p4i.m() * Vi);
     G4ThreeVector betai_R = p4i.v() / p_zero;
     G4double mi_R = p4i.m() / p_zero;
@@ -350,16 +384,13 @@ void G4QMDMeanField::CalGraduate()
 
     for (G4int j = 0; j < system->GetTotalNumberOfParticipant(); ++j)
     {
-      G4ThreeVector rj = system->GetParticipant(j)->GetPosition();
-      G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
+      const G4ThreeVector& rj = partR[j];
+      const G4LorentzVector& p4j = partP4[j];
 
       G4double eij = p4i.e() + p4j.e();
 
-      G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-      G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
-
-      G4int inuc = system->GetParticipant(i)->GetNuc();
-      G4int jnuc = system->GetParticipant(j)->GetNuc();
+      G4int jcharge = partCharge[j];
+      G4int jnuc = partNuc[j];
 
       G4double ccpp = c0g * rha[j][i] + c3g * rha[j][i] * (rh3d[j] + rh3d[i])
                       + csg * rha[j][i] * jnuc * inuc * (1. - 2. * std::abs(jcharge - icharge))
@@ -411,34 +442,37 @@ G4double G4QMDMeanField::GetTotalPotential()
 {
   G4int n = system->GetTotalNumberOfParticipant();
 
-  std::vector<G4double> rhoa(n, 0.0);
-  std::vector<G4double> rho3(n, 0.0);
-  std::vector<G4double> rhos(n, 0.0);
-  std::vector<G4double> rhoc(n, 0.0);
+  CacheParticipants();
+
+  G4double sumRhoa = 0.0;
+  G4double sumRho3 = 0.0;
+  G4double sumRhos = 0.0;
+  G4double sumRhoc = 0.0;
 
   for (G4int i = 0; i < n; ++i)
   {
-    G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-    G4int inuc = system->GetParticipant(i)->GetNuc();
+    G4int icharge = partCharge[i];
+    G4int inuc = partNuc[i];
+
+    G4double rhoa = 0.0;
+    G4double rhos = 0.0;
+    G4double rhoc = 0.0;
 
     for (G4int j = 0; j < n; ++j)
     {
-      G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
-      G4int jnuc = system->GetParticipant(j)->GetNuc();
-
-      rhoa[i] += rha[j][i];
-      rhoc[i] += rhe[j][i];
-      rhos[i] += rha[j][i] * jnuc * inuc * (1 - 2 * std::abs(jcharge - icharge));
+      rhoa += rha[j][i];
+      rhoc += rhe[j][i];
+      rhos += rha[j][i] * partNuc[j] * inuc * (1 - 2 * std::abs(partCharge[j] - icharge));
     }
 
-    rho3[i] = G4Pow::GetInstance()->powA(rhoa[i], gamm);
+    sumRhoa += rhoa;
+    sumRho3 += G4Pow::GetInstance()->powA(rhoa, gamm);
+    sumRhos += rhos;
+    sumRhoc += rhoc;
   }
 
   // return potential
-  return c0 * std::accumulate(rhoa.cbegin(), rhoa.cend(), 0.0)
-         + c3 * std::accumulate(rho3.cbegin(), rho3.cend(), 0.0)
-         + cs * std::accumulate(rhos.cbegin(), rhos.cend(), 0.0)
-         + cl * std::accumulate(rhoc.cbegin(), rhoc.cend(), 0.0);
+  return c0 * sumRhoa + c3 * sumRho3 + cs * sumRhos + cl * sumRhoc;
 }
 
 G4double G4QMDMeanField::calPauliBlockingFactor(G4int i)
