@@ -195,7 +195,9 @@ G4VParticleChange* G4OpBoundaryProcess::PostStepDoIt(const G4Track& aTrack, cons
 
     if (groupvel != nullptr)
     {
-      aParticleChange.ProposeVelocity(groupvel->Value(fPhotonMomentum, idx_groupvel));
+      // fPhotonMomentum is only set further down: use this photon's energy
+      aParticleChange.ProposeVelocity(
+        groupvel->Value(aTrack.GetDynamicParticle()->GetTotalMomentum(), idx_groupvel));
     }
     return G4VDiscreteProcess::PostStepDoIt(aTrack, aStep);
   }
