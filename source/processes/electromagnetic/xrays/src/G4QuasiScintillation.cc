@@ -151,6 +151,19 @@ void G4QuasiScintillation::BuildPhysicsTable(const G4ParticleDefinition&)
     }
   }
 
+  // BuildPhysicsTable is called once for every particle type that shares
+  // this process: delete the tables of the previous call before rebuilding
+  for (auto table : {&fIntegralTable1, &fIntegralTable2, &fIntegralTable3})
+  {
+    if (*table != nullptr)
+    {
+      (*table)->clearAndDestroy();
+      delete *table;
+      *table = nullptr;
+    }
+  }
+  fIndexMPT.clear();
+
   // create new physics table
   fIntegralTable1 = new G4PhysicsTable(numOfMaterialsWithMPT);
   fIntegralTable2 = new G4PhysicsTable(numOfMaterialsWithMPT);
