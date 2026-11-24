@@ -81,15 +81,13 @@ G4double Probability(const G4int A, const G4FermiFragment* f1, const G4FermiFrag
   return prob;
 }
 
-G4bool CheckSpinParity(const G4FermiFragment* f1, const G4FermiFragment* f2,
-                       const G4FermiFragment* f3)
+G4bool CheckSpinParity(const G4FermiFragment*, const G4FermiFragment*, const G4FermiFragment*)
 {
-  // check parity
-  G4int spin1 = f1->TwoSpinParity();
-  G4int spin2 = f2->TwoSpinParity();
-  G4int spin3 = f3->TwoSpinParity();
-  if ((spin3 > 0 && spin1 * spin2 < 0) || (spin3 < 0 && spin1 * spin2 > 0)) return false;
-
+  // Parity conservation requires P3 = P1*P2*(-1)^L, where L is the orbital
+  // angular momentum of the pair. Angular-momentum coupling allows both even
+  // and odd L unless at least two of the three spins are zero, and the parity
+  // of a spin-0 level is not available (TwoSpinParity() == 0). Therefore
+  // parity cannot exclude a pair.
   return true;
 }
 }  // namespace G4FermiBreakUpUtil
