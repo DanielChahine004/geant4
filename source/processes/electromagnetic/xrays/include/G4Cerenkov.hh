@@ -51,6 +51,7 @@
 #include "globals.hh"
 
 #include <map>
+#include <vector>
 
 class G4Material;
 class G4ParticleDefinition;
@@ -145,10 +146,15 @@ class G4Cerenkov : public G4VDiscreteProcess
 
     G4PhysicsTable* thePhysicsTable;
     std::map<std::size_t, std::size_t> fIndexMPT;
+    // per MPT index: largest RINDEX value and whether RINDEX is non-decreasing
+    std::vector<G4double> fRindexMax;
+    std::vector<G4bool> fRindexNonDecreasing;
 
   private:
 
     void Initialise();
+    // largest RINDEX value of the material (not the value at the highest energy)
+    G4double GetMaxRindex(const G4Material*, G4MaterialPropertyVector*) const;
 
     G4double fMaxBetaChange;
 
