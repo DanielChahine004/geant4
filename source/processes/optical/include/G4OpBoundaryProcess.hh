@@ -171,8 +171,7 @@ class G4OpBoundaryProcess : public G4VDiscreteProcess
     void DoReflection();
     void DoTransmission();
 
-    void ApplyDielectricBoundaryTransition(G4double cost, G4bool roughnessPass, G4bool& inside,
-                                           G4bool& swap);
+    void ApplyDielectricBoundaryTransition(G4bool roughnessPass, G4bool& inside, G4bool& swap);
     // Apply boundary actions at a dielectric–dielectric interface
 
     G4double GetIncidentAngle();
