@@ -208,8 +208,9 @@ void G4ComponentGGNuclNuclXsc::ComputeCrossSections(const G4ParticleDefinition* 
   if (cB > 0.)
   {
     G4double sigma = (pZ * Z + pN * tN) * fHNXsc->HadronNucleonXscNS(theProton, theProton, pTkin);
-    if (pHN) sigma += pL * A * fHNXsc->HadronNucleonXsc(theLambda, theProton, pTkin);
+    // read before the Lambda-p call, which overwrites the inelastic value
     G4double ppInXsc = fHNXsc->GetInelasticHadronNucleonXsc();
+    if (pHN) sigma += pL * A * fHNXsc->HadronNucleonXsc(theLambda, theProton, pTkin);
 
     sigma += (pZ * tN + pN * Z) * fHNXsc->HadronNucleonXscNS(theNeutron, theProton, pTkin);
     G4double npInXsc = fHNXsc->GetInelasticHadronNucleonXsc();
