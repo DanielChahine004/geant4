@@ -274,7 +274,7 @@ G4VParticleChange* G4Scintillation::PostStepDoIt(const G4Track& aTrack, const G4
   G4double TotalEnergyDeposit = aStep.GetTotalEnergyDeposit();
   if (0.0 >= TotalEnergyDeposit)
   {
-    G4VRestDiscreteProcess::PostStepDoIt(aTrack, aStep);
+    return G4VRestDiscreteProcess::PostStepDoIt(aTrack, aStep);
   }
 
   G4MaterialPropertiesTable* MPT = aMaterial->GetMaterialPropertiesTable();
