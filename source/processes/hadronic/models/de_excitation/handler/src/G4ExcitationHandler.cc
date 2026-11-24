@@ -223,8 +223,12 @@ void G4ExcitationHandler::SetEvaporation(G4VEvaporation* ptr, G4bool flag)
 {
   if (!isInitialised && nullptr != ptr && ptr != theEvaporation)
   {
+    // the photon evaporation channel is owned by the evaporation object
+    // and is deleted with it, so the pointer is taken from the new one
+    // (if it is null, a new channel is created in SetParameters())
     delete theEvaporation;
     theEvaporation = ptr;
+    thePhotonEvaporation = ptr->GetPhotonEvaporation();
     isEvapLocal = flag;
     if (fVerbose > 1)
     {
@@ -260,7 +264,16 @@ void G4ExcitationHandler::SetPhotonEvaporation(G4VEvaporationChannel* ptr)
 {
   if (!isInitialised && nullptr != ptr && ptr != thePhotonEvaporation)
   {
-    delete thePhotonEvaporation;
+    // the evaporation object owns the photon evaporation channel
+    // and deletes the old one
+    if (nullptr != theEvaporation)
+    {
+      theEvaporation->SetPhotonEvaporation(ptr);
+    }
+    else
+    {
+      delete thePhotonEvaporation;
+    }
     thePhotonEvaporation = ptr;
     if (fVerbose > 1)
     {
