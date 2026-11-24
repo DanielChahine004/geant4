@@ -232,30 +232,46 @@ G4double G4GEMChannel::SampleKineticEnergy(const G4Fragment& fragment)
   //       (obtained by energy-momentum conservation).
   //       In general smaller than U-theSeparationEnergy
   G4double theEnergy = MaximalKineticEnergy + CoulombBarrier;
-  G4double KineticEnergy;
-  G4double Probability;
 
-  for (G4int i = 0; i < 100; ++i)
-  {
-    KineticEnergy = CoulombBarrier + G4UniformRand() * (MaximalKineticEnergy);
-    G4double edelta = theEnergy - KineticEnergy - delta0;
-    Probability = ConstantFactor * (KineticEnergy + Beta);
+  // differential emission probability at kinetic energy K
+  auto density = [&](const G4double K) {
+    G4double edelta = theEnergy - K - delta0;
+    G4double Probability = ConstantFactor * (K + Beta);
     G4double a = theLevelDensityPtr->LevelDensityParameter(ResidualA, ResidualZ, edelta);
     G4double T = 1.0 / (std::sqrt(a / Ux) - 1.5 / Ux);
     // JMQ fix in units
 
-    if (theEnergy - KineticEnergy < Ex)
+    if (theEnergy - K < Ex)
     {
       G4double E0 =
         Ex - T * (G4Log(T) - G4Log(a) * 0.25 - 1.25 * G4Log(Ux) + 2.0 * std::sqrt(a * Ux));
-      Probability *= G4Exp((theEnergy - KineticEnergy - E0) / T) / T;
+      Probability *= G4Exp((theEnergy - K - E0) / T) / T;
     }
     else
     {
       G4double e2 = edelta * edelta;
       Probability *= G4Exp(2 * std::sqrt(a * edelta) - 0.25 * G4Log(a * edelta * e2 * e2));
     }
-    if (EmissionProbability * G4UniformRand() <= Probability)
+    return Probability;
+  };
+
+  // The rejection envelope is the maximum of the density, found on a grid
+  // with a 5% margin. The integrated width EmissionProbability is not an
+  // envelope: with it the acceptance per trial is about 1/MaximalKineticEnergy[MeV].
+  const G4int nbin = 400;
+  G4double pmax = 0.0;
+  for (G4int i = 0; i <= nbin; ++i)
+  {
+    pmax = std::max(pmax, density(CoulombBarrier + MaximalKineticEnergy * i / nbin));
+  }
+  pmax *= 1.05;
+
+  G4double KineticEnergy = CoulombBarrier;
+  // Loop checking: the acceptance per trial is above 1% in practice
+  for (G4int i = 0; i < 100000; ++i)
+  {
+    KineticEnergy = CoulombBarrier + G4UniformRand() * MaximalKineticEnergy;
+    if (pmax * G4UniformRand() <= density(KineticEnergy))
     {
       break;
     }
