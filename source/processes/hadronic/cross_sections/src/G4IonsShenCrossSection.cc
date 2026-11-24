@@ -132,11 +132,11 @@ G4double G4IonsShenCrossSection::GetIsoCrossSection(const G4DynamicParticle* aPa
 G4double G4IonsShenCrossSection::calEcmValue(const G4double mp, const G4double mt,
                                              const G4double Plab)
 {
+  // total kinetic energy in the centre-of-mass system, which is the E_cm
+  // of the Kox and Shen parameterisations
   G4double Elab = std::sqrt(mp * mp + Plab * Plab);
   G4double Ecm = std::sqrt(mp * mp + mt * mt + 2 * Elab * mt);
-  G4double Pcm = Plab * mt / Ecm;
-  G4double KEcm = std::sqrt(Pcm * Pcm + mp * mp) - mp;
-  return KEcm;
+  return Ecm - mp - mt;
 }
 
 G4double G4IonsShenCrossSection::calCeValue(const G4double ke)
