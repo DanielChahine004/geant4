@@ -1035,14 +1035,14 @@ void G4OpBoundaryProcess::DielectricDichroic()
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 void G4OpBoundaryProcess::DielectricDielectric()
 {
-  fFacetNormal =
-    (fFinish == polished) ? fGlobalNormal : GetFacetNormal(fOldMomentum, fGlobalNormal);
-
-  G4double cost1 = -fOldMomentum * fFacetNormal;
-
+  // ApplyDielectricBoundaryTransition() samples the facet normal itself; one is
+  // only needed here for the surface roughness criterion
   G4bool surfaceRoughnessCriterionPass = true;
   if (fSurfaceRoughness != 0. && fRindex1 > fRindex2)
   {
+    fFacetNormal =
+      (fFinish == polished) ? fGlobalNormal : GetFacetNormal(fOldMomentum, fGlobalNormal);
+    G4double cost1 = -fOldMomentum * fFacetNormal;
     G4double wavelength = hc / fPhotonMomentum;
     G4double surfaceRoughnessCriterion =
       std::exp(-std::pow((4. * pi * fSurfaceRoughness * fRindex1 * cost1 / wavelength), 2));
@@ -1058,7 +1058,7 @@ void G4OpBoundaryProcess::DielectricDielectric()
   do
   {
     // Apply the boundary action at a dielectric-dielectric interface
-    ApplyDielectricBoundaryTransition(cost1, surfaceRoughnessCriterionPass, inside, swap);
+    ApplyDielectricBoundaryTransition(surfaceRoughnessCriterionPass, inside, swap);
 
     // For backpainted surfaces, allow multiple internal bounces if refracted
     if ((inside && !swap) && IsBackpainted(fFinish))
@@ -1115,12 +1115,11 @@ void G4OpBoundaryProcess::DielectricDielectric()
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-void G4OpBoundaryProcess::ApplyDielectricBoundaryTransition(G4double cost1,
-                                                            G4bool roughnessCriterionPass,
+void G4OpBoundaryProcess::ApplyDielectricBoundaryTransition(G4bool roughnessCriterionPass,
                                                             G4bool& inside, G4bool& swap)
 {
   // Apply boundary actions at a dielectric–dielectric interface using the
-  // incident angle (cost1) and surface roughness criterion
+  // surface roughness criterion
 
   G4bool through = false;  // Flag indicating whether the photon is refracted
   G4bool done = false;
@@ -1131,6 +1130,7 @@ void G4OpBoundaryProcess::ApplyDielectricBoundaryTransition(G4double cost1,
   G4double E2_abs;
   G4double alpha;
 
+  G4double cost1 = 0.;
   G4double cost2 = 0.;
   G4double sint2 = 0.;
 
