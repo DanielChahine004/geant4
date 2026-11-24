@@ -44,6 +44,7 @@
 #include "G4NistManager.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4Pow.hh"
+#include "G4RandomDirection.hh"
 #include "G4SystemOfUnits.hh"
 // yoshi add new header file for using GG XS.
 #include "G4ComponentBarNucleonNucleusXsc.hh"
@@ -1546,8 +1547,7 @@ particlename << " ratioProjTarg" << ratioProjTarg << " prob_peri:" << prob_peri 
       else
       {
         // Be8 -> Alpha + Alpha + Q
-        G4ThreeVector randomized_direction(G4UniformRand(), G4UniformRand(), G4UniformRand());
-        randomized_direction = randomized_direction.unit();
+        G4ThreeVector randomized_direction = G4RandomDirection();
         G4double q_decay = (*itt)->GetMass() - 2 * G4Alpha::Alpha()->GetPDGMass();
         G4double p_decay =
           std::sqrt(G4Pow::GetInstance()->powN(G4Alpha::Alpha()->GetPDGMass() + q_decay / 2, 2)
