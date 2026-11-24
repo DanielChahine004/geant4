@@ -154,6 +154,8 @@ void G4Cerenkov::BuildPhysicsTable(const G4ParticleDefinition&)
   }
 
   thePhysicsTable = new G4PhysicsTable(numOfMaterialsWithMPT);
+  fRindexMax.assign(numOfMaterialsWithMPT, 0.);
+  fRindexNonDecreasing.assign(numOfMaterialsWithMPT, true);
 
   // loop over materials
   std::size_t indexMPT = 0;
@@ -173,6 +175,15 @@ void G4Cerenkov::BuildPhysicsTable(const G4ParticleDefinition&)
 
       if (refractiveIndex)
       {
+        // RINDEX need not increase with energy: store its true maximum
+        for (std::size_t ii = 0; ii < refractiveIndex->GetVectorLength(); ++ii)
+        {
+          fRindexMax[indexMPT] = std::max(fRindexMax[indexMPT], (*refractiveIndex)[ii]);
+          if (ii > 0 && (*refractiveIndex)[ii] < (*refractiveIndex)[ii - 1])
+          {
+            fRindexNonDecreasing[indexMPT] = false;
+          }
+        }
         // Retrieve the first refraction index in vector
         // of (photon energy, refraction index) pairs
         G4double currentRI = (*refractiveIndex)[0];
@@ -293,7 +304,7 @@ G4VParticleChange* G4Cerenkov::PostStepDoIt(const G4Track& aTrack, const G4Step&
   G4double deltaNumberOfPhotons = MeanNumberOfPhotons1 - MeanNumberOfPhotons2;
   G4double maxNumberOfPhotons = std::max(MeanNumberOfPhotons1, MeanNumberOfPhotons2);
 
-  G4double nMax = Rindex->GetMaxValue();
+  G4double nMax = GetMaxRindex(aMaterial, Rindex);
   G4double BetaInverse = 1. / beta;
 
   G4double maxCos = BetaInverse / nMax;
@@ -431,7 +442,7 @@ G4double G4Cerenkov::PostStepGetPhysicalInteractionLength(const G4Track& aTrack,
   G4double nMax;
   if (Rindex)
   {
-    nMax = Rindex->GetMaxValue();
+    nMax = GetMaxRindex(aMaterial, Rindex);
   }
   else
   {
@@ -518,6 +529,34 @@ G4double G4Cerenkov::GetAverageNumberOfPhotons(const G4double charge, const G4do
   std::size_t length = CerenkovAngleIntegrals->GetVectorLength();
   if (0 == length) return 0.0;
 
+  if (indexMPT < fRindexNonDecreasing.size() && !fRindexNonDecreasing[indexMPT])
+  {
+    // RINDEX not monotonic: integrate (1 - 1/(beta n)^2) over the energy
+    // ranges where n > 1/beta. Exact for n linear between table points,
+    // using int dE/n^2 = (E1 - E0)/(n0 n1).
+    G4double sum = 0.;
+    for (std::size_t ii = 1; ii < Rindex->GetVectorLength(); ++ii)
+    {
+      G4double e0 = Rindex->Energy(ii - 1);
+      G4double e1 = Rindex->Energy(ii);
+      G4double n0 = (*Rindex)[ii - 1];
+      G4double n1 = (*Rindex)[ii];
+      if (n0 <= BetaInverse && n1 <= BetaInverse) continue;
+      if (n0 < BetaInverse)
+      {
+        e0 += (e1 - e0) * (BetaInverse - n0) / (n1 - n0);
+        n0 = BetaInverse;
+      }
+      else if (n1 < BetaInverse)
+      {
+        e1 = e0 + (e1 - e0) * (BetaInverse - n0) / (n1 - n0);
+        n1 = BetaInverse;
+      }
+      sum += (e1 - e0) * (1. - BetaInverse * BetaInverse / (n0 * n1));
+    }
+    return Rfact * charge / eplus * charge / eplus * sum;
+  }
+
   // Min and Max photon energies
   G4double Pmin = Rindex->Energy(0);
   G4double Pmax = Rindex->GetMaxEnergy();
@@ -565,6 +604,15 @@ G4double G4Cerenkov::GetAverageNumberOfPhotons(const G4double charge, const G4do
     Rfact * charge / eplus * charge / eplus * (dp - ge * BetaInverse * BetaInverse);
 
   return NumPhotons;
+}
+
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+G4double G4Cerenkov::GetMaxRindex(const G4Material* aMaterial,
+                                  G4MaterialPropertyVector* Rindex) const
+{
+  auto it = fIndexMPT.find(aMaterial->GetIndex());
+  if (it != fIndexMPT.end() && it->second < fRindexMax.size()) return fRindexMax[it->second];
+  return Rindex->GetMaxValue();
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
