@@ -247,6 +247,7 @@ void G4Evaporation::BreakFragment(G4FragmentVector* theResult, G4Fragment* theRe
     }
 
     totprob = 0.0;
+    oldprob = 0.0;
     maxchannel = nChannels;
     if (fVerbose > 1)
     {
@@ -265,16 +266,20 @@ void G4Evaporation::BreakFragment(G4FragmentVector* theResult, G4Fragment* theRe
       totprob += prob;
       probabilities[i] = totprob;
 
-      // if two recent probabilities are near zero stop computations
-      if (i > 8)
+      // if two recent open channels have near zero probabilities stop
+      // computations; closed channels (zero probability, e.g. He6 and He8
+      // for N ~ Z nuclei) are skipped, because the channels are ordered by
+      // fragment mass and a closed light channel does not mean that the
+      // heavier ones are negligible
+      if (prob > 0.0)
       {
-        if (prob <= totprob * limFact && oldprob <= totprob * limFact)
+        if (i > 8 && prob <= totprob * limFact && 0.0 < oldprob && oldprob <= totprob * limFact)
         {
           maxchannel = i + 1;
           break;
         }
+        oldprob = prob;
       }
-      oldprob = prob;
     }
 
     // photon evaporation in the case of no other channels available
