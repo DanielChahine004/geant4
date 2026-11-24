@@ -826,8 +826,8 @@ void G4OpBoundaryProcess::DielectricLUT()
       // and see if below Probability - if not - Redo
       do
       {
-        thetaIndex = (G4int)G4RandFlat::shootInt(thetaIndexMax - 1);
-        phiIndex = (G4int)G4RandFlat::shootInt(phiIndexMax - 1);
+        thetaIndex = (G4int)G4RandFlat::shootInt(thetaIndexMax);
+        phiIndex = (G4int)G4RandFlat::shootInt(phiIndexMax);
         // Find probability with the new indeces from LUT
         angularDistVal =
           fOpticalSurface->GetAngularDistributionValue(angleIncident, thetaIndex, phiIndex);
