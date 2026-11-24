@@ -39,6 +39,17 @@ namespace G4FermiBreakUpUtil
 
 const G4double coeff = 0.6;
 
+// J = 99 in the PhotonEvaporation level data flags an unknown spin-parity
+const G4int unknownTwoSpin = 198;
+
+// statistical weight 2J+1; for an unknown spin the lowest value allowed
+// by the mass number is used (1 for even A, 2 for odd A)
+static G4int SpinWeight(const G4FermiFragment* f)
+{
+  const G4int twoSpin = std::abs(f->TwoSpinParity());
+  return (twoSpin >= unknownTwoSpin) ? 1 + f->GetA() % 2 : twoSpin + 1;
+}
+
 // Coulomb barrier
 G4double CoulombBarrier(const G4int Z1, const G4int A1, const G4int Z2, const G4int A2,
                         const G4double exc)
@@ -67,7 +78,7 @@ G4double Probability(const G4int A, const G4FermiFragment* f1, const G4FermiFrag
   const G4double e = mass - mass1 - mass2;
 
   // Spin factor S_n
-  const G4int S_n = (std::abs(f1->TwoSpinParity()) + 1) * (std::abs(f2->TwoSpinParity()) + 1);
+  const G4int S_n = SpinWeight(f1) * SpinWeight(f2);
 
   // mass factors
   const G4double x = mass1 * mass2 / (mass1 + mass2);
