@@ -133,8 +133,6 @@ void G4LightIonQMDPhysics::ConstructProcess()
   G4VCrossSectionDataSet* theNuclNuclData =
     new G4CrossSectionInelastic(new G4ComponentGGNuclNuclXsc());
 
-  AddProcess("protonInelastic", G4Proton::Proton(), theIonBC, theQMD, theLIQMD, theFTFP,
-             theNuclNuclData);
   AddProcess("dInelastic", G4Deuteron::Deuteron(), theIonBC, theQMD, theLIQMD, theFTFP,
              theNuclNuclData);
   AddProcess("tInelastic", G4Triton::Triton(), theIonBC, theQMD, theLIQMD, theFTFP,
