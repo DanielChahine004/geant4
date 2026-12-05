@@ -658,6 +658,9 @@ std::vector<G4QMDNucleus*> G4QMDMeanField::DoClusterJudgment()
                 {
                   // move companions to the cluster
                   std::multimap<G4int, G4int> clusters_tmp;
+                  // merge into the lower id, whichever of i and j holds it
+                  const G4int kept_cluster_id =
+                    (is_assigned_to[i] < is_assigned_to[j]) ? is_assigned_to[i] : is_assigned_to[j];
                   G4int target_cluster_id;
                   if (is_assigned_to[i] > is_assigned_to[j])
                   {
@@ -671,9 +674,9 @@ std::vector<G4QMDNucleus*> G4QMDMeanField::DoClusterJudgment()
                   {
                     if (it->first == target_cluster_id)
                     {
-                      is_assigned_to[it->second] = is_assigned_to[j];
+                      is_assigned_to[it->second] = kept_cluster_id;
                       clusters_tmp.insert(
-                        std::multimap<G4int, G4int>::value_type(is_assigned_to[j], it->second));
+                        std::multimap<G4int, G4int>::value_type(kept_cluster_id, it->second));
                     }
                     else
                     {
