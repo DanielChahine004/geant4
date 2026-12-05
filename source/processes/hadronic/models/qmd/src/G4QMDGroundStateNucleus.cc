@@ -777,8 +777,8 @@ void G4QMDGroundStateNucleus::killCMMotionAndAngularM()
     rr[0][1] += -r.x() * r.y();
     rr[1][1] += r.z() * r.z() + r.x() * r.x();
     rr[2][1] += -r.z() * r.y();
-    rr[2][0] += -r.x() * r.z();
-    rr[2][1] += -r.y() * r.z();
+    rr[0][2] += -r.x() * r.z();
+    rr[1][2] += -r.y() * r.z();
     rr[2][2] += r.x() * r.x() + r.y() * r.y();
   }
 
