@@ -911,6 +911,8 @@ G4bool G4LightIonQMDCollision::CalFinalStateOfTheBinaryCollision(G4int i, G4int 
                 // }
                 ita++;
               }
+              for (auto* daughter : *dec)
+                delete daughter;
               delete dec;
 
               // std::cout << "THESCATTERER " << "dec "<< dec << std::endl;
@@ -991,6 +993,8 @@ G4bool G4LightIonQMDCollision::CalFinalStateOfTheBinaryCollision(G4int i, G4int 
               // theSystem->ShowParticipants();
               ita++;
             }
+            for (auto* daughter : *dec)
+              delete daughter;
           }
           delete dec;
         }
