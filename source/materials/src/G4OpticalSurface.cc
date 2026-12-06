@@ -41,6 +41,7 @@
 
 #include <zlib.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 
@@ -56,21 +57,24 @@ G4OpticalSurface& G4OpticalSurface::operator=(const G4OpticalSurface& right)
     polish = right.polish;
     theMaterialPropertiesTable = right.theMaterialPropertiesTable;
 
-    delete[] AngularDistribution;
-    AngularDistribution = new G4float[incidentIndexMax * thetaIndexMax * phiIndexMax];
-    *(AngularDistribution) = *(right.AngularDistribution);
-
-    delete[] AngularDistributionLUT;
-    AngularDistributionLUT = new G4float[indexmax];
-    *(AngularDistributionLUT) = *(right.AngularDistributionLUT);
-
-    delete[] Reflectivity;
-    Reflectivity = new G4float[RefMax];
-    *(Reflectivity) = *(right.Reflectivity);
+    // copy each table in full, and only if the other surface has it
+    auto copyTable = [](G4float*& to, const G4float* from, std::size_t n) {
+      delete[] to;
+      to = nullptr;
+      if (from != nullptr)
+      {
+        to = new G4float[n];
+        std::copy(from, from + n, to);
+      }
+    };
+    copyTable(AngularDistribution, right.AngularDistribution,
+              incidentIndexMax * thetaIndexMax * phiIndexMax);
+    copyTable(AngularDistributionLUT, right.AngularDistributionLUT, indexmax);
+    copyTable(Reflectivity, right.Reflectivity, RefMax);
 
     delete DichroicVector;
-    DichroicVector = new G4Physics2DVector();
-    *DichroicVector = *(right.DichroicVector);
+    DichroicVector =
+      (right.DichroicVector != nullptr) ? new G4Physics2DVector(*right.DichroicVector) : nullptr;
   }
   return *this;
 }
@@ -121,31 +125,12 @@ G4OpticalSurface::~G4OpticalSurface()
 
 G4OpticalSurface::G4OpticalSurface(const G4OpticalSurface& right)
   : G4SurfaceProperty(right.theName, right.theType)
+  , AngularDistribution(nullptr)
+  , DichroicVector(nullptr)
+  , AngularDistributionLUT(nullptr)
+  , Reflectivity(nullptr)
 {
   *this = right;
-  this->theName = right.theName;
-  this->theType = right.theType;
-  this->theModel = right.theModel;
-  this->theFinish = right.theFinish;
-  this->sigma_alpha = right.sigma_alpha;
-  this->polish = right.polish;
-  this->theMaterialPropertiesTable = right.theMaterialPropertiesTable;
-
-  delete[] AngularDistribution;
-  this->AngularDistribution = new G4float[incidentIndexMax * thetaIndexMax * phiIndexMax];
-  *(this->AngularDistribution) = *(right.AngularDistribution);
-
-  delete[] AngularDistributionLUT;
-  this->AngularDistributionLUT = new G4float[indexmax];
-  *(this->AngularDistributionLUT) = *(right.AngularDistributionLUT);
-
-  delete[] Reflectivity;
-  this->Reflectivity = new G4float[RefMax];
-  *(this->Reflectivity) = *(right.Reflectivity);
-
-  delete DichroicVector;
-  this->DichroicVector = new G4Physics2DVector();
-  *(this->DichroicVector) = *(right.DichroicVector);
 }
 
 G4bool G4OpticalSurface::operator==(const G4OpticalSurface& right) const
