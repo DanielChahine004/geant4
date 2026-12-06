@@ -869,6 +869,14 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
 
   G4int lutbin = fOpticalSurface->GetLUTbins();
   G4double rand = G4UniformRand();
+  // In the RealSurface 2.2 files, block k of each 91-block section holds the
+  // incidence angle of reflectivity entry k-1 (block 0 repeats block 1), except
+  // in Rough_LUT, RoughTeflon_LUT and Detector_LUT, where block k matches
+  // reflectivity entry k.
+  const G4OpticalSurfaceFinish lutFinish = fOpticalSurface->GetFinish();
+  const G4int blockShift =
+    (lutFinish == Rough_LUT || lutFinish == RoughTeflon_LUT || lutFinish == Detector_LUT)
+      ? 0 : 1;
 
   G4double sinEl;
   G4ThreeVector u, vNorm, w;
@@ -902,10 +910,22 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
           break;
         }
 
+        // Above the critical angle the files hold a placeholder block (every pair
+        // is azimuth 0, elevation pi/2) where too few photons were transmitted:
+        // use the nearest lower angle that has data.
+        G4int block = angleIncident + blockShift;
+        while (block > 0
+               && fOpticalSurface->GetAngularDistributionValueLUT(block * lutbin * 2 + 3640000)
+                    == 0.
+               && std::cos(fOpticalSurface->GetAngularDistributionValueLUT(
+                    block * lutbin * 2 + 3640001)) > -1.e-6)
+        {
+          --block;
+        }
         do
         {
           random = (G4int)G4RandFlat::shootInt(1, lutbin + 1);
-          angindex = (((random * 2) - 1)) + angleIncident * lutbin * 2 + 3640000;
+          angindex = (((random * 2) - 1)) + block * lutbin * 2 + 3640000;
 
           azimuth = fOpticalSurface->GetAngularDistributionValueLUT(angindex - 1);
           elevation = fOpticalSurface->GetAngularDistributionValueLUT(angindex);
@@ -939,7 +959,7 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
       do
       {
         random = (G4int)G4RandFlat::shootInt(1, lutbin + 1);
-        angindex = (((random * 2) - 1)) + (angleIncident - 1) * lutbin * 2;
+        angindex = (((random * 2) - 1)) + (angleIncident + blockShift) * lutbin * 2;
 
         azimuth = fOpticalSurface->GetAngularDistributionValueLUT(angindex - 1);
         elevation = fOpticalSurface->GetAngularDistributionValueLUT(angindex);
