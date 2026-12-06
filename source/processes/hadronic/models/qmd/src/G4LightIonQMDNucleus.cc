@@ -127,11 +127,11 @@ G4LorentzVector G4LightIonQMDNucleus::Get4Momentum()
 G4int G4LightIonQMDNucleus::GetMassNumber()
 {
   G4int A = 0;
+  const G4ParticleDefinition* const proton = G4Proton::Proton();
+  const G4ParticleDefinition* const neutron = G4Neutron::Neutron();
   for (auto* participant : participants)
   {
-    if (participant->GetDefinition() == G4Proton::Proton()
-        || participant->GetDefinition() == G4Neutron::Neutron())
-      ++A;
+    if (participant->GetDefinition() == proton || participant->GetDefinition() == neutron) ++A;
   }
 
   if (A == 0)
@@ -145,9 +145,10 @@ G4int G4LightIonQMDNucleus::GetMassNumber()
 G4int G4LightIonQMDNucleus::GetAtomicNumber()
 {
   G4int Z = 0;
+  const G4ParticleDefinition* const proton = G4Proton::Proton();
   for (auto* participant : participants)
   {
-    if (participant->GetDefinition() == G4Proton::Proton()) ++Z;
+    if (participant->GetDefinition() == proton) ++Z;
   }
   return Z;
 }

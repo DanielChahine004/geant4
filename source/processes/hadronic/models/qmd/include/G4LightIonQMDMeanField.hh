@@ -41,6 +41,8 @@
 #include "G4LightIonQMDNucleus.hh"
 #include "G4QMDSystem.hh"
 
+#include <vector>
+
 class G4LightIonQMDMeanField
 {
   public:
@@ -74,10 +76,10 @@ class G4LightIonQMDMeanField
 
     std::vector<G4LightIonQMDNucleus*> DoClusterJudgment();
 
-    G4double GetRR2(G4int i, G4int j) { return rr2[i][j]; }
+    G4double GetRR2(G4int i, G4int j) { return rr2[i * nmat + j]; }
 
-    G4double GetRHA(G4int i, G4int j) { return rha[i][j]; }
-    G4double GetRHE(G4int i, G4int j) { return rhe[i][j]; }
+    G4double GetRHA(G4int i, G4int j) { return rha[i * nmat + j]; }
+    G4double GetRHE(G4int i, G4int j) { return rhe[i * nmat + j]; }
     G4ThreeVector GetFFr(G4int i) { return ffr[i]; }
     G4ThreeVector GetFFp(G4int i) { return ffp[i]; }
 
@@ -131,18 +133,38 @@ class G4LightIonQMDMeanField
 
     G4bool RMF;
 
-    // 2 Body Quantities
-    std::vector<std::vector<G4double>> rr2;
-    std::vector<std::vector<G4double>> pp2;
-    std::vector<std::vector<G4double>> rbij;
+    // 2 Body Quantities: nmat x nmat matrices stored row-major in flat vectors,
+    // element (i,j) at i * nmat + j
+    G4int nmat = 0;
+    std::vector<G4double> rr2;
+    std::vector<G4double> pp2;
+    std::vector<G4double> rbij;
 
     // Gauss
-    std::vector<std::vector<G4double>> rha;
-    std::vector<std::vector<G4double>> rha2;
+    std::vector<G4double> rha;
+    std::vector<G4double> rha2;
 
     // Coulomb
-    std::vector<std::vector<G4double>> rhe;
-    std::vector<std::vector<G4double>> rhc;
+    std::vector<G4double> rhe;
+    std::vector<G4double> rhc;
+
+    // 3/(2 wl) - rr2/(2 wl)/(2 wl), kept in step with rr2
+    std::vector<G4double> fsm;
+
+    // Per-participant data, refilled at the start of every pass over the system
+    void CacheParticipants();
+    G4double PotentialFromCache(G4int i);
+    std::vector<G4ThreeVector> partR;
+    std::vector<G4LorentzVector> partP4;
+    std::vector<G4double> partM;
+    std::vector<G4int> partCharge;
+    std::vector<G4int> partNuc;
+    std::vector<G4bool> partIsGamma;
+    std::vector<G4double> partPotential;
+    std::vector<G4double> partPzero;
+    std::vector<G4double> partMR;
+    std::vector<G4ThreeVector> f0r;
+    std::vector<G4ThreeVector> f0p;
 
     std::vector<G4ThreeVector> ffr;
     std::vector<G4ThreeVector> ffp;

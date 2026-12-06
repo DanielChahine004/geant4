@@ -69,13 +69,18 @@ void G4LightIonQMDMeanField::SetSystem(G4QMDSystem* aSystem)
 
   G4int n = system->GetTotalNumberOfParticipant();
 
-  rr2.assign(n, std::vector<G4double>(n));
-  pp2.assign(n, std::vector<G4double>(n));
-  rbij.assign(n, std::vector<G4double>(n));
-  rha.assign(n, std::vector<G4double>(n));
-  rhe.assign(n, std::vector<G4double>(n));
-  rhc.assign(n, std::vector<G4double>(n));
-  rha2.assign(n, std::vector<G4double>(n));
+  // The matrices are zero after this call, as when they were reallocated here; only the
+  // storage is reused.
+  nmat = n;
+  const std::size_t nn = std::size_t(n) * std::size_t(n);
+  rr2.assign(nn, 0.0);
+  pp2.assign(nn, 0.0);
+  rbij.assign(nn, 0.0);
+  rha.assign(nn, 0.0);
+  rhe.assign(nn, 0.0);
+  rhc.assign(nn, 0.0);
+  rha2.assign(nn, 0.0);
+  fsm.assign(nn, 3.0 / (2 * wl) - 0.0 / (2 * wl) / (2 * wl));
 
   ffr.assign(n, G4ThreeVector());
   ffp.assign(n, G4ThreeVector());
@@ -109,33 +114,52 @@ void G4LightIonQMDMeanField::SetNucleus(G4LightIonQMDNucleus* aNucleus)
   aNucleus->CalEnergyAndAngularMomentumInCM();
 }
 
+// Fetches position, 4-momentum, mass, charge and baryon number of every participant once.
+// Called at the start of every pass, so nothing goes stale.
+void G4LightIonQMDMeanField::CacheParticipants()
+{
+  const G4int n = system->GetTotalNumberOfParticipant();
+  partR.resize(n);
+  partP4.resize(n);
+  partM.resize(n);
+  partCharge.resize(n);
+  partNuc.resize(n);
+  partIsGamma.resize(n);
+  for (G4int i = 0; i < n; ++i)
+  {
+    G4QMDParticipant* p = system->GetParticipant(i);
+    partR[i] = p->GetPosition();
+    partP4[i] = p->Get4Momentum();
+    partM[i] = partP4[i].m();
+    partCharge[i] = p->GetChargeInUnitOfEplus();
+    partNuc[i] = p->GetNuc();  // the same value as GetBaryonNumber()
+    partIsGamma[i] = (p->GetDefinition()->GetParticleName() == "gamma");
+  }
+}
+
 void G4LightIonQMDMeanField::Cal2BodyQuantities()
 {
   G4int n = system->GetTotalNumberOfParticipant();
   if (n < 2) return;
+  CacheParticipants();
   G4int istart = 1;
-  // if(RMF) istart = 0;
   for (G4int j = istart; j < n; ++j)
   {
-    G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
-    G4int jbry = system->GetParticipant(j)->GetBaryonNumber();
+    G4int jcharge = partCharge[j];
+    G4int jbry = partNuc[j];
 
-    G4ThreeVector rj = system->GetParticipant(j)->GetPosition();
-    G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
+    const G4ThreeVector& rj = partR[j];
+    const G4LorentzVector& p4j = partP4[j];
 
-    // if(p4j.m() < 0.000000001) continue; //new mf yoshi.
     G4int iend = j;
-    // if(RMF) iend = n;
     for (G4int i = 0; i < iend; ++i)
     {
-      // if (i == j) continue;
-      G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-      G4int ibry = system->GetParticipant(i)->GetBaryonNumber();
+      G4int icharge = partCharge[i];
+      G4int ibry = partNuc[i];
 
-      G4ThreeVector ri = system->GetParticipant(i)->GetPosition();
-      G4LorentzVector p4i = system->GetParticipant(i)->Get4Momentum();
+      const G4ThreeVector& ri = partR[i];
+      const G4LorentzVector& p4i = partP4[i];
 
-      // if(p4i.m() < 0.000000001) continue; //new mf yoshi.
       G4ThreeVector rij = ri - rj;
       G4ThreeVector pij = (p4i - p4j).v();
 
@@ -145,31 +169,29 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities()
       G4double eij = (p4i + p4j).e();
 
       G4double rbrb = rij * bij;
-      //         G4double bij2 = bij*bij;
       G4double rij2 = rij * rij;
       G4double pij2 = pij * pij;
 
       rbrb = irelcr * rbrb;
       G4double gamma2_ij = gammaij * gammaij;
 
-      rr2[i][j] = rij2 + gamma2_ij * rbrb * rbrb;
-      rr2[j][i] = rr2[i][j];
+      const std::size_t ij = std::size_t(i) * nmat + j;
+      const std::size_t ji = std::size_t(j) * nmat + i;
 
-      rbij[i][j] = gamma2_ij * rbrb;
-      rbij[j][i] = -rbij[i][j];
+      rr2[ij] = rij2 + gamma2_ij * rbrb * rbrb;
+      rr2[ji] = rr2[ij];
 
-      // pp2[i][j] = pij2
-      //        + irelcr * ( - G4Pow::GetInstance()->powN ( p4i.e() - p4j.e() , 2 )
-      //        + gamma2_ij * G4Pow::GetInstance()->powN ( ( ( p4i.m2() - p4j.m2() ) / eij ) , 2 )
-      //        );
-      pp2[i][j] = pij2 + irelcr * (-(p4i.e() - p4j.e()) * (p4i.e() - p4j.e()))
-                  + gamma2_ij * (p4i.m2() - p4j.m2()) * (p4i.m2() - p4j.m2()) / (eij * eij);
+      rbij[ij] = gamma2_ij * rbrb;
+      rbij[ji] = -rbij[ij];
 
-      pp2[j][i] = pp2[i][j];
+      pp2[ij] = pij2 + irelcr * (-(p4i.e() - p4j.e()) * (p4i.e() - p4j.e()))
+                + gamma2_ij * (p4i.m2() - p4j.m2()) * (p4i.m2() - p4j.m2()) / (eij * eij);
+
+      pp2[ji] = pp2[ij];
 
       //       Gauss term
-      G4double expa1 = -rr2[i][j] * c0w;
-      G4double expa2 = -rr2[i][j] * c0w2;
+      G4double expa1 = -rr2[ij] * c0w;
+      G4double expa2 = -rr2[ij] * c0w2;
 
       G4double rh1;
       G4double rh2;
@@ -184,28 +206,20 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities()
         rh2 = 0.0;
       }
 
-      rha[i][j] = gammaij * ibry * jbry * rh1;
-      rha[j][i] = rha[i][j];
-      rha2[i][j] = gammaij * ibry * jbry * rh2;
-      rha2[j][i] = rha2[i][j];
+      rha[ij] = gammaij * ibry * jbry * rh1;
+      rha[ji] = rha[ij];
+      rha2[ij] = gammaij * ibry * jbry * rh2;
+      rha2[ji] = rha2[ij];
       //       Coulomb terms
 
-      G4double rrs2 = rr2[i][j] + epscl;
+      G4double rrs2 = rr2[ij] + epscl;
       G4double rrs = std::sqrt(rrs2);
 
       G4double xerf = 0.0;
       // T. K. add this protection. 5.8 is good enough for double
       if (rrs * c0sw < 5.8)
       {
-        // erf = G4RandStat::erf ( rrs*c0sw );
-        // Restore to CLHEP for avoiding compilation error in MT
-        // erf = CLHEP::HepStat::erf ( rrs*c0sw );
-        // Use cmath
-        // #if defined WIN32-VC
-        //                 xerf = CLHEP::HepStat::erf ( rrs*c0sw );
-        // #else
         xerf = erf(rrs * c0sw);
-        // #endif
       }
       else
       {
@@ -214,18 +228,20 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities()
 
       G4double erfij = xerf / rrs;
 
-      rhe[i][j] =
+      rhe[ij] =
         gammaij * icharge * jcharge * erfij;  // RMF-QMD, gammaij is multiplied, new MF yoshi.
 
-      rhe[j][i] = rhe[i][j];
+      rhe[ji] = rhe[ij];
 
-      rhc[i][j] = gammaij * icharge * jcharge * (-erfij + clw * rh1)
-                  / rrs2;  // RMF-QMD, gammaij is multiplied, new MF yoshi.
+      rhc[ij] = gammaij * icharge * jcharge * (-erfij + clw * rh1)
+                / rrs2;  // RMF-QMD, gammaij is multiplied, new MF yoshi.
 
-      rhc[j][i] = rhc[i][j];
+      rhc[ji] = rhc[ij];
+
+      fsm[ij] = 3.0 / (2 * wl) - rr2[ij] / (2 * wl) / (2 * wl);
+      fsm[ji] = fsm[ij];
     }  // i
   }  // j
-  // G4cout << "totalenergy " << totale*1000/n <<G4endl;
 }
 
 void G4LightIonQMDMeanField::Cal2BodyQuantities(G4int i)
@@ -240,6 +256,9 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities(G4int i)
   for (G4int j = 0; j < n; ++j)
   {
     if (j == i) continue;
+
+    const std::size_t ij = std::size_t(i) * nmat + j;
+    const std::size_t ji = std::size_t(j) * nmat + i;
 
     G4ThreeVector rj = system->GetParticipant(j)->GetPosition();
     G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
@@ -286,22 +305,22 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities(G4int i)
           G4double gamma2_ij = 1 / ( 1 - beta2_ij );
     */
 
-    rr2[i][j] = rij2 + gamma2_ij * rbrb * rbrb;
-    rr2[j][i] = rr2[i][j];
+    rr2[ij] = rij2 + gamma2_ij * rbrb * rbrb;
+    rr2[ji] = rr2[ij];
 
-    rbij[i][j] = gamma2_ij * rbrb;
-    rbij[j][i] = -rbij[i][j];
+    rbij[ij] = gamma2_ij * rbrb;
+    rbij[ji] = -rbij[ij];
 
-    pp2[i][j] = pij2
+    pp2[ij] = pij2
                 + irelcr
                     * (-G4Pow::GetInstance()->powN(p4i.e() - p4j.e(), 2)
                        + gamma2_ij * G4Pow::GetInstance()->powN(((p4i.m2() - p4j.m2()) / eij), 2));
 
-    pp2[j][i] = pp2[i][j];
+    pp2[ji] = pp2[ij];
 
     //    Gauss term
 
-    G4double expa1 = -rr2[i][j] * c0w;
+    G4double expa1 = -rr2[ij] * c0w;
 
     G4double rh1;
     if (expa1 > epsx)
@@ -316,14 +335,14 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities(G4int i)
     G4int ibry = system->GetParticipant(i)->GetBaryonNumber();
     G4int jbry = system->GetParticipant(j)->GetBaryonNumber();
 
-    // rha[i][j] = ibry*jbry*rh1;
-    rha[i][j] = gammaij * ibry * jbry * rh1;  // new MF yoshi
-    // if(RMF) rha[i][j] = gammaij*ibry*jbry*rh1; //RMF-QMD
-    rha[j][i] = rha[i][j];
+    // rha[ij] = ibry*jbry*rh1;
+    rha[ij] = gammaij * ibry * jbry * rh1;  // new MF yoshi
+    // if(RMF) rha[ij] = gammaij*ibry*jbry*rh1; //RMF-QMD
+    rha[ji] = rha[ij];
 
     //    Coulomb terms
 
-    G4double rrs2 = rr2[i][j] + epscl;
+    G4double rrs2 = rr2[ij] + epscl;
     G4double rrs = std::sqrt(rrs2);
 
     G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
@@ -348,17 +367,20 @@ void G4LightIonQMDMeanField::Cal2BodyQuantities(G4int i)
 
     G4double erfij = xerf / rrs;
 
-    // rhe[i][j] = icharge*jcharge * erfij;
-    rhe[i][j] = gammaij * icharge * jcharge * erfij;  // new MF yoshi
+    // rhe[ij] = icharge*jcharge * erfij;
+    rhe[ij] = gammaij * icharge * jcharge * erfij;  // new MF yoshi
 
-    rhe[j][i] = rhe[i][j];
+    rhe[ji] = rhe[ij];
 
     //    G4double clw;
 
-    // rhc[i][j] = icharge*jcharge * ( - erfij + clw * rh1 ) / rrs2;
-    rhc[i][j] = gammaij * icharge * jcharge * (-erfij + clw * rh1) / rrs2;  // new MF yoshi
+    // rhc[ij] = icharge*jcharge * ( - erfij + clw * rh1 ) / rrs2;
+    rhc[ij] = gammaij * icharge * jcharge * (-erfij + clw * rh1) / rrs2;  // new MF yoshi
 
-    rhc[j][i] = rhc[i][j];
+    rhc[ji] = rhc[ij];
+
+    fsm[ij] = 3.0 / (2 * wl) - rr2[ij] / (2 * wl) / (2 * wl);
+    fsm[ji] = fsm[ij];
   }
 }
 
@@ -371,79 +393,89 @@ void G4LightIonQMDMeanField::CalGraduate()
   rh3d.resize(n);
   rh3d_tau.resize(n);  // Skyrme-QMD
 
+  CacheParticipants();
+
   for (G4int i = 0; i < n; ++i)
   {
     G4double rho3 = 0.0;
     for (G4int j = 0; j < n; ++j)
     {
-      rho3 += rha[j][i];
+      rho3 += rha[std::size_t(j) * nmat + i];
     }
     rh3d[i] = G4Pow::GetInstance()->powA(rho3, pag);
     rh3d_tau[i] = G4Pow::GetInstance()->powA(rho3, pag_tau);  // Skyrme-QMD
   }
 
-  std::vector<G4double> potentials(n);
+  partPotential.resize(n);
   for (G4int k = 0; k < n; ++k)
   {
-    potentials[k] = GetPotential(k);
+    partPotential[k] = PotentialFromCache(k);
   }
+
+  // p_zero and m/p_zero of every (non-gamma) participant: the same expressions as the ones
+  // that were evaluated for participant i in the outer loop and for participant j in the
+  // inner loop
+  partPzero.resize(n);
+  partMR.resize(n);
+  for (G4int k = 0; k < n; ++k)
+  {
+    if (partIsGamma[k]) continue;
+    const G4LorentzVector& p4k = partP4[k];
+    partPzero[k] = std::sqrt(p4k.e() * p4k.e() + 2 * p4k.m() * partPotential[k]);
+    partMR[k] = p4k.m() / partPzero[k];
+  }
+  const G4double invMinusC0w = 1 / (-c0w);
+
   for (G4int i = 0; i < n; ++i)
   {
-    G4ThreeVector ri = system->GetParticipant(i)->GetPosition();
-    G4LorentzVector p4i = system->GetParticipant(i)->Get4Momentum();
-    if (system->GetParticipant(i)->GetDefinition()->GetParticleName() == "gamma") continue;
-    // if(p4i.m()<0.000000001) continue; //new MF yoshi
+    const G4ThreeVector& ri = partR[i];
+    const G4LorentzVector& p4i = partP4[i];
+    if (partIsGamma[i]) continue;
 
     G4ThreeVector betai = p4i.v() / p4i.e();
 
     //    R-JQMD
-    G4double Vi = potentials[i];
-    G4double p_zero = std::sqrt(p4i.e() * p4i.e() + 2 * p4i.m() * Vi);
+    G4double p_zero = partPzero[i];
     G4ThreeVector betai_R = p4i.v() / p_zero;
-    G4double mi_R = p4i.m() / p_zero;
+    G4double mi_R = partMR[i];
     //
     ffr[i] = betai_R;
     ffp[i] = G4ThreeVector(0.0);
-    // std::cout << "ffr[i] " << ffr[i] << "betai " << betai << std::endl;
+
+    const G4int icharge = partCharge[i];
+    const G4int inuc = partNuc[i];
 
     for (G4int j = 0; j < n; ++j)
     {
-      // std::cout << "rr2:" << rr2[j][i] << std::endl;
-      // if(rr2[j][i]>25.0) continue;
-      G4ThreeVector rj = system->GetParticipant(j)->GetPosition();
-      G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
-      if (system->GetParticipant(j)->GetDefinition()->GetParticleName() == "gamma") continue;
-      // if(p4j.m()<0.000000001) continue; //new MF yoshi
+      if (partIsGamma[j]) continue;
+      const G4ThreeVector& rj = partR[j];
+      const G4LorentzVector& p4j = partP4[j];
 
       G4double eij = p4i.e() + p4j.e();
 
-      G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-      G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
+      const G4int jcharge = partCharge[j];
+      const G4int jnuc = partNuc[j];
 
-      G4int inuc = system->GetParticipant(i)->GetNuc();
-      G4int jnuc = system->GetParticipant(j)->GetNuc();
+      const std::size_t ji = std::size_t(j) * nmat + i;
 
-      G4double fsij = 3.0 / (2 * wl) - rr2[j][i] / (2 * wl) / (2 * wl);  // Add for Skyrme-QMD
+      G4double fsij = fsm[ji];  // Add for Skyrme-QMD
 
       // new MF yoshi
       G4double gammaij = (p4i + p4j).gamma();  // Should add in R-JQMD
       G4double gamma2ij = gammaij * gammaij;  // Should add in R-JQMD
-      G4double Vj = potentials[j];  // Should add in R-JQMD
-      G4double p_zero_j = std::sqrt(p4j.e() * p4j.e() + 2 * p4j.m() * Vj);  // Should add in R-JQMD
-      G4double mj_R = p4j.m() / p_zero_j;  // Should add in R-JQMD
+      G4double mj_R = partMR[j];  // Should add in R-JQMD
 
       G4double ccpp =
         (c0g + cg0 / wl + cg0 * fsij
          + csg * (1. - 2. * std::abs(jcharge - icharge)) * (1. - kappas * fsij - kappas / wl))
-        * rha[j][i] * (mi_R + mj_R) / 2;
-      ccpp += c3g * rha[j][i] * (rh3d[j] * mj_R + rh3d[i] * mi_R)
-              + cgtau0 * rha[j][i] * (rh3d_tau[j] * mj_R + rh3d_tau[i] * mi_R);
-      ccpp *= 1 / (-c0w) * jnuc * inuc;
+        * rha[ji] * (mi_R + mj_R) / 2;
+      ccpp += c3g * rha[ji] * (rh3d[j] * mj_R + rh3d[i] * mi_R)
+              + cgtau0 * rha[ji] * (rh3d_tau[j] * mj_R + rh3d_tau[i] * mi_R);
+      ccpp *= invMinusC0w * jnuc * inuc;
 
-      G4double grbb = -rbij[j][i];
-      // G4double ccrr = grbb * ccpp / eij;
-      G4double ccrr_c = cl * rhc[j][i] * (mi_R + mj_R) / 2;  // new MF yoshi
-      G4double ccrr_cc = cl * rhe[j][i] * (mi_R + mj_R);  // new MF yoshi
+      G4double grbb = -rbij[ji];
+      G4double ccrr_c = cl * rhc[ji] * (mi_R + mj_R) / 2;  // new MF yoshi
+      G4double ccrr_cc = cl * rhe[ji] * (mi_R + mj_R);  // new MF yoshi
       G4ThreeVector rij = ri - rj;
       G4ThreeVector betaij = (p4i + p4j).v() / eij;
 
@@ -480,19 +512,19 @@ G4double G4LightIonQMDMeanField::GetPotential(G4int i)
 
   for (G4int j = 0; j < n; ++j)
   {
-    // std::cout << "rr2:" << rr2[j][i] << std::endl;
-    // if(rr2[j][i] > 16.1) continue;
+    // std::cout << "rr2:" << rr2[std::size_t(j) * nmat + i] << std::endl;
+    // if(rr2[std::size_t(j) * nmat + i] > 16.1) continue;
     G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
     G4int jnuc = system->GetParticipant(j)->GetNuc();
 
-    G4double fsij = 3.0 / (2 * wl) - rr2[j][i] / (2 * wl) / (2 * wl);  // Add for Skyrme-QMD
+    G4double fsij = 3.0 / (2 * wl) - rr2[std::size_t(j) * nmat + i] / (2 * wl) / (2 * wl);  // Add for Skyrme-QMD
 
-    rhoa += rha[j][i] * jnuc * inuc;
-    fsij_rhoa += fsij * rha[j][i];  // Skyrme-QMD
-    rhoc += rhe[j][i];
-    rhos += rha[j][i] * (1. - 2. * std::abs(jcharge - icharge))  // Skyrme-QMD
+    rhoa += rha[std::size_t(j) * nmat + i] * jnuc * inuc;
+    fsij_rhoa += fsij * rha[std::size_t(j) * nmat + i];  // Skyrme-QMD
+    rhoc += rhe[std::size_t(j) * nmat + i];
+    rhos += rha[std::size_t(j) * nmat + i] * (1. - 2. * std::abs(jcharge - icharge))  // Skyrme-QMD
             * (1. - kappas * fsij);  // Skyrme-QMD
-    //       fsij_rhos += fsij * rha[j][i] * jnuc * inuc
+    //       fsij_rhos += fsij * rha[std::size_t(j) * nmat + i] * jnuc * inuc
     //       * ( 1. - 2. * std::abs( jcharge - icharge ) )  // Skyrme-QMD
     //       * (1. - kappas * fsij);  // Skyrme-QMD
   }
@@ -509,58 +541,99 @@ G4double G4LightIonQMDMeanField::GetPotential(G4int i)
   return potential;
 }
 
+// The same sums, in the same order, as GetPotential(i), from the participant data cached
+// by CacheParticipants()
+G4double G4LightIonQMDMeanField::PotentialFromCache(G4int i)
+{
+  const G4int n = (G4int)partNuc.size();
+
+  G4double rhoa = 0.0;
+  G4double rho3 = 0.0;
+  G4double fsij_rhoa = 0.0;  // Skyrme-QMD
+  G4double rho3_tau = 0.0;  // Skyrme-QMD
+  G4double rhos = 0.0;
+  G4double rhoc = 0.0;
+
+  const G4int icharge = partCharge[i];
+  const G4int inuc = partNuc[i];
+
+  for (G4int j = 0; j < n; ++j)
+  {
+    const G4int jcharge = partCharge[j];
+    const G4int jnuc = partNuc[j];
+    const std::size_t ji = std::size_t(j) * nmat + i;
+
+    const G4double fsij = fsm[ji];  // Add for Skyrme-QMD
+
+    rhoa += rha[ji] * jnuc * inuc;
+    fsij_rhoa += fsij * rha[ji];  // Skyrme-QMD
+    rhoc += rhe[ji];
+    rhos += rha[ji] * (1. - 2. * std::abs(jcharge - icharge))  // Skyrme-QMD
+            * (1. - kappas * fsij);  // Skyrme-QMD
+  }
+
+  rho3 = G4Pow::GetInstance()->powA(rhoa, gamm);
+  rho3_tau = G4Pow::GetInstance()->powA(rhoa, eta);
+
+  G4double potential = c0 * rhoa + c3 * rho3
+                       + g0 * fsij_rhoa  // Skyrme-QMD
+                       + gtau0 * rho3_tau  // Skyrme-QMD
+                       + cs * rhos + cl * rhoc;
+
+  return potential;
+}
+
 G4double G4LightIonQMDMeanField::GetTotalPotential()
 {
   G4int n = system->GetTotalNumberOfParticipant();
 
-  std::vector<G4double> rhoa(n, 0.0);
-  std::vector<G4double> rho3(n, 0.0);
-  std::vector<G4double> rho3_tau(n, 0.0);  // Skyrme-QMD
-  //    std::vector < G4double > fsij_rhos ( n , 0.0 ); // Skyrme-QMD
-  std::vector<G4double> fsij_rhoa(n, 0.0);  // Skyrme-QMD
-  std::vector<G4double> rhos(n, 0.0);
-  std::vector<G4double> rhoc(n, 0.0);
+  CacheParticipants();
+
+  // Sums over the participants, accumulated in the same order as std::accumulate over the
+  // per-participant vectors of the straightforward version
+  G4double sumRhoa = 0.0;
+  G4double sumRho3 = 0.0;
+  G4double sumRho3_tau = 0.0;  // Skyrme-QMD
+  G4double sumFsij_rhoa = 0.0;  // Skyrme-QMD
+  G4double sumRhos = 0.0;
+  G4double sumRhoc = 0.0;
 
   for (G4int i = 0; i < n; ++i)
   {
-    G4int icharge = system->GetParticipant(i)->GetChargeInUnitOfEplus();
-    G4int inuc = system->GetParticipant(i)->GetNuc();
+    const G4int icharge = partCharge[i];
+    const G4int inuc = partNuc[i];
+
+    G4double rhoa = 0.0;
+    G4double fsij_rhoa = 0.0;  // Skyrme-QMD
+    G4double rhos = 0.0;
+    G4double rhoc = 0.0;
 
     for (G4int j = 0; j < n; ++j)
     {
-      // if(rr2[i][j] > 16.1) continue;
-      G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
-      G4int jnuc = system->GetParticipant(j)->GetNuc();
+      const G4int jcharge = partCharge[j];
+      const G4int jnuc = partNuc[j];
+      const std::size_t ji = std::size_t(j) * nmat + i;
 
-      G4double fsij = 3.0 / (2 * wl) - rr2[j][i] / (2 * wl) / (2 * wl);  // Add for Skyrme-QMD
+      const G4double fsij = fsm[ji];  // Add for Skyrme-QMD
 
-      rhoa[i] += rha[j][i] * jnuc * inuc;
-      fsij_rhoa[i] += fsij * rha[j][i];  // Skyrme-QMD
-      rhoc[i] += rhe[j][i];
-      rhos[i] += rha[j][i]
-                 //                   * ( 1 - 2 * std::abs ( jcharge - icharge ) );
-                 * (1. - 2. * std::abs(jcharge - icharge))  // Skyrme-QMD
-                 * (1. - kappas * fsij);  // Skyrme-QMD
-      //          fsij_rhos[i] += fsij * rha[j][i] * jnuc * inuc
-      //          * ( 1. - 2. * std::abs( jcharge - icharge ) )  // Skyrme-QMD
-      //          * (1. - kappas * fsij);  // Skyrme-QMD
+      rhoa += rha[ji] * jnuc * inuc;
+      fsij_rhoa += fsij * rha[ji];  // Skyrme-QMD
+      rhoc += rhe[ji];
+      rhos += rha[ji] * (1. - 2. * std::abs(jcharge - icharge))  // Skyrme-QMD
+              * (1. - kappas * fsij);  // Skyrme-QMD
     }
 
-    rho3[i] = G4Pow::GetInstance()->powA(rhoa[i], gamm);
-    rho3_tau[i] = G4Pow::GetInstance()->powA(rhoa[i], eta);
+    sumRhoa += rhoa;
+    sumFsij_rhoa += fsij_rhoa;
+    sumRho3 += G4Pow::GetInstance()->powA(rhoa, gamm);
+    sumRho3_tau += G4Pow::GetInstance()->powA(rhoa, eta);
+    sumRhos += rhos;
+    sumRhoc += rhoc;
   }
 
-  G4double potential =
-    c0 * std::accumulate(rhoa.begin(), rhoa.end(), 0.0)
-    + c3 * std::accumulate(rho3.begin(), rho3.end(), 0.0)
-    + g0 * std::accumulate(fsij_rhoa.begin(), fsij_rhoa.end(), 0.0)
-    //                    + g0iso * std::accumulate( fsij_rhos.begin() , fsij_rhos.end() , 0.0 )
-    + gtau0 * std::accumulate(rho3_tau.begin(), rho3_tau.end(), 0.0)
-    + cs * std::accumulate(rhos.begin(), rhos.end(), 0.0)
-    + cl * std::accumulate(rhoc.begin(), rhoc.end(), 0.0);
+  G4double potential = c0 * sumRhoa + c3 * sumRho3 + g0 * sumFsij_rhoa + gtau0 * sumRho3_tau
+                       + cs * sumRhos + cl * sumRhoc;
 
-  // std::cout << "g0 " << g0 * std::accumulate( fsij_rhoa.begin() , fsij_rhoa.end() , 0.0 ) << "
-  // gtau0 " << std::accumulate( rho3_tau.begin() , rho3_tau.end() , 0.0 ) << std::endl;
   return potential;
 }
 
@@ -576,13 +649,13 @@ G4double G4LightIonQMDMeanField::GetSingleEnergy(G4int i)
 G4double G4LightIonQMDMeanField::GetTotalEnergy()
 {
   G4int n = system->GetTotalNumberOfParticipant();
+  CacheParticipants();
   G4double etotal = 0.0;
   for (int j = 0; j < n; ++j)
   {
-    G4LorentzVector p4j = system->GetParticipant(j)->Get4Momentum();
-    G4double emass = p4j.m();
-    G4double ekinal2 = p4j.e() * p4j.e();
-    etotal += std::sqrt(ekinal2 + 2 * emass * GetPotential(j));
+    G4double emass = partM[j];
+    G4double ekinal2 = partP4[j].e() * partP4[j].e();
+    etotal += std::sqrt(ekinal2 + 2 * emass * PotentialFromCache(j));
   }
   return etotal;
 }
@@ -606,11 +679,11 @@ G4double G4LightIonQMDMeanField::calPauliBlockingFactor(G4int i)
          G4cout << "Pauli icharge " << icharge << G4endl;
          G4cout << "Pauli jcharge " << jcharge << G4endl;
       */
-      G4double expa = -rr2[i][j] * cpw;
+      G4double expa = -rr2[std::size_t(i) * nmat + j] * cpw;
 
       if (expa > epsx)
       {
-        expa = expa - pp2[i][j] * cph;
+        expa = expa - pp2[std::size_t(i) * nmat + j] * cph;
 
         if (expa > epsx)
         {
@@ -658,9 +731,9 @@ void G4LightIonQMDMeanField::DoPropagation(G4double dt)
 
   // 1st Step
 
-  std::vector<G4ThreeVector> f0r, f0p;
-  f0r.resize(n);
-  f0p.resize(n);
+  // f0r, f0p are class members (no allocation per step); zero as after resize()
+  f0r.assign(n, G4ThreeVector());
+  f0p.assign(n, G4ThreeVector());
 
   for (G4int i = 0; i < n; ++i)
   {
@@ -856,7 +929,7 @@ std::vector<G4LightIonQMDNucleus*> G4LightIonQMDMeanField::DoClusterJudgment()
     {
       for (G4int j = 0; j < n; ++j)
       {
-        if (system->GetParticipant(j)->GetBaryonNumber() == 1) rhoa[i] += rha[i][j];
+        if (system->GetParticipant(j)->GetBaryonNumber() == 1) rhoa[i] += rha[std::size_t(i) * nmat + j];
       }
     }
 
@@ -911,8 +984,8 @@ std::vector<G4LightIonQMDNucleus*> G4LightIonQMDMeanField::DoClusterJudgment()
         G4int jcharge = system->GetParticipant(j)->GetChargeInUnitOfEplus();
         if (system->GetParticipant(j)->GetBaryonNumber() == 1)
         {
-          G4double rdist2 = rr2[i][j];
-          G4double pdist2 = pp2[i][j];
+          G4double rdist2 = rr2[std::size_t(i) * nmat + j];
+          G4double pdist2 = pp2[std::size_t(i) * nmat + j];
           // G4double rdist2 = rr2[ num[i] ][ num[j] ];
           // G4double pdist2 = pp2[ num[i] ][ num[j] ];
           G4double pcc2 = cpf2 * (rhoa[i] + rhoa[j]) * (rhoa[i] + rhoa[j]);
@@ -1462,7 +1535,7 @@ G4double G4LightIonQMDMeanField::GetCoulombPotential(G4int i)
     G4ThreeVector pji = p4j.v() - p4i.v();
     G4double ej = std::sqrt(pji * pji + p4j.m() * p4j.m());
     G4LorentzVector p4ji(pji, ej);
-    rhoA += rhe[j][i] * p4ji / p4ji.e();
+    rhoA += rhe[std::size_t(j) * nmat + i] * p4ji / p4ji.e();
   }
   G4LorentzVector potential = +cl * rhoA * 2 / hbc;
   //+ (g_rho/2 * g_rho/2 /(m_rho * m_rho)) * rhorho;
@@ -1498,9 +1571,9 @@ G4double G4LightIonQMDMeanField::GetRhoMesonPotential(G4int i)
     // rhoA += rhe[j][i] * p4j/p4j.e();
     // rhorho += rha[j][i] * p4j/p4j.e() * cdp * jnuc * inuc
     //* (2.* jcharge - 1) * (2.* icharge - 1);
-    rhoA += rhe[j][i] * p4ji / p4ji.e();
+    rhoA += rhe[std::size_t(j) * nmat + i] * p4ji / p4ji.e();
     rhorho +=
-      rha[j][i] * p4ji / p4ji.e() * cdp * jnuc * inuc * (2. * jcharge - 1) * (2. * icharge - 1);
+      rha[std::size_t(j) * nmat + i] * p4ji / p4ji.e() * cdp * jnuc * inuc * (2. * jcharge - 1) * (2. * icharge - 1);
     // exit(0);
   }
   G4LorentzVector potential =

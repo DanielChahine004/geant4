@@ -369,7 +369,6 @@ void G4LightIonQMDCollision::CalKinematicsOfBinaryCollisions(G4double dt)
       // std::cout << "Hits; " << theSystem->GetParticipant( i )->IsThisHit() << std::endl;
 
       G4ThreeVector rj = theSystem->GetParticipant(j)->GetPosition();
-      G4LorentzVector p4j = theSystem->GetParticipant(j)->Get4Momentum();
       G4double rmj = theSystem->GetParticipant(j)->GetMass();
       const G4ParticleDefinition* pdj = theSystem->GetParticipant(j)->GetDefinition();
       // 090331 gamma//240620 electron
@@ -379,6 +378,8 @@ void G4LightIonQMDCollision::CalKinematicsOfBinaryCollisions(G4double dt)
 
       // Here we assume elab (beam momentum less than 5 GeV/n )
       if (rr2 > fdeltar * fdeltar) continue;
+      // p4j is only needed from here on; fetching it after the cheap rejections gives the same value
+      G4LorentzVector p4j = theSystem->GetParticipant(j)->Get4Momentum();
 
       // G4double s = (p4i+p4j)*(p4i+p4j);
       // G4double srt = std::sqrt ( s );
