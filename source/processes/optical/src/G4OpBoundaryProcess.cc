@@ -884,7 +884,9 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
 
     if (rand > reflectivityValue)
     {
-      if (fEfficiency > 0.)
+      // Detector_LUT has no transmission data: absorb (detected with probability
+      // EFFICIENCY) instead of looping for ever below
+      if (fEfficiency > 0. || fOpticalSurface->GetFinish() == Detector_LUT)
       {
         DoAbsorption();
         break;
