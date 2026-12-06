@@ -903,13 +903,6 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
       {
         fStatus = Transmission;
 
-        if (angleIncident <= 0.01)
-        {
-          fNewMomentum = fOldMomentum;
-          fNewPolarization = fOldPolarization;
-          break;
-        }
-
         // Above the critical angle the files hold a placeholder block (every pair
         // is azimuth 0, elevation pi/2) where too few photons were transmitted:
         // use the nearest lower angle that has data.
@@ -932,7 +925,9 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
         } while (elevation == 0. && azimuth == 0.);
 
         sinEl = std::sin(elevation);
-        vNorm = (fGlobalNormal.cross(fOldMomentum)).unit();
+        vNorm = fGlobalNormal.cross(fOldMomentum);
+        if (vNorm.mag2() < 1.e-24) vNorm = fGlobalNormal.orthogonal();
+        vNorm = vNorm.unit();
         u = vNorm.cross(fGlobalNormal) * (sinEl * std::cos(azimuth));
         vNorm *= (sinEl * std::sin(azimuth));
         // fGlobalNormal shouldn't be modified here
@@ -949,13 +944,6 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
     {
       fStatus = LobeReflection;
 
-      if (angleIncident == 0)
-      {
-        fNewMomentum = -fOldMomentum;
-        fNewPolarization = -fOldPolarization;
-        break;
-      }
-
       do
       {
         random = (G4int)G4RandFlat::shootInt(1, lutbin + 1);
@@ -966,7 +954,9 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
       } while (elevation == 0. && azimuth == 0.);
 
       sinEl = std::sin(elevation);
-      vNorm = (fGlobalNormal.cross(fOldMomentum)).unit();
+      vNorm = fGlobalNormal.cross(fOldMomentum);
+      if (vNorm.mag2() < 1.e-24) vNorm = fGlobalNormal.orthogonal();
+      vNorm = vNorm.unit();
       u = vNorm.cross(fGlobalNormal) * (sinEl * std::cos(azimuth));
       vNorm *= (sinEl * std::sin(azimuth));
       // fGlobalNormal shouldn't be modified here
