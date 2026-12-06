@@ -974,8 +974,11 @@ void G4OpBoundaryProcess::DielectricLUTDAVIS()
 
       fNewMomentum = u + vNorm + w;
 
-      // Rotate Polarization too: (needs revision)
-      fNewPolarization = fOldPolarization;
+      // Mirror the polarization in the plane that maps the old momentum
+      // onto the new one, as for a reflection off a micro-facet
+      fFacetNormal = (fNewMomentum - fOldMomentum).unit();
+      fNewPolarization =
+        -fOldPolarization + 2. * (fOldPolarization * fFacetNormal) * fFacetNormal;
     }
   } while (fNewMomentum * fGlobalNormal <= 0.0);
 }
