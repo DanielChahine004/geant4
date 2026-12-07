@@ -1,6 +1,6 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 31 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 32 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and one speed-up that leaves results unchanged. The Geant4
 Collaboration has not reviewed or endorsed these changes; Geant4's licence and copyright notices are unchanged.
@@ -35,13 +35,14 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 22 | G4Scintillation, G4QuasiScintillation: free old integral tables in BuildPhysicsTable | 2822 | filed | bug in 11.5.0, gone here |
 | 23 | G4Scintillation: return early on steps without energy deposit | 2823 | filed | bug in 11.5.0, gone here |
 | 24 | G4FermiBreakUpUtil: use a valid statistical weight for J=99 (unknown spin) levels | not reported | validated | reproducer not rerun on this build |
-| 25 | G4Scintillation, G4QuasiScintillation: make the third component the remainder | 2819 | filed | bug in 11.5.0, gone here |
+| 25 | G4Scintillation, G4QuasiScintillation: make the third component the remainder | 2819 | filed | superseded by change 32 |
 | 26 | G4OpBoundaryProcess: do not loop forever on a Detector_LUT Davis surface | 2829 | filed | reproducer not rerun on this build |
 | 27 | G4OpBoundaryProcess: index the Davis LUT blocks by the incidence angle bin | not reported | reviewed | reproducer not rerun on this build |
 | 28 | G4OpBoundaryProcess: set the polarization after a Davis LUT reflection | comment on 2814 | filed | reproducer not rerun on this build |
 | 29 | G4OpticalSurface: copy the Davis LUT arrays in the copy constructor and assignment | 2830 | filed | reproducer not rerun on this build |
 | 30 | G4OpBoundaryProcess: use the Davis tables below one degree of incidence | comment on 2814 | filed | reproducer not rerun on this build |
 | 31 | G4LightIonQMD: avoid redundant work in the mean-field pair loops (same results) | not reported | speed-up, no bug | QMD output identical before and after (6 cases) |
+| 32 | G4Scintillation, G4QuasiScintillation: sample the split of photons between components | 2819 (correction not posted yet) | validated | totals and component shares correct at 2, 25 and 500 photons per step |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
