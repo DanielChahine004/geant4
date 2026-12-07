@@ -410,19 +410,38 @@ G4VParticleChange* G4Scintillation::PostStepDoIt(const G4Track& aTrack, const G4
     return false;
   };
 
+  // Each photon belongs to component k with probability yield_k / sum_yields:
+  // sample the split (multinomial, as successive binomials). Truncating each
+  // share loses photons; giving the remainder to the last component
+  // over-weights that component, most of all in steps with few photons.
+  G4int nPhotComp[3] = {fNumPhotons, 0, 0};
+  if (N_timeconstants > 1)
+  {
+    const G4double yields[3] = {yield1, yield2, yield3};
+    G4int photLeft = fNumPhotons;
+    G4double yieldLeft = sum_yields;
+    for (G4int k = 0; k < N_timeconstants - 1; ++k)
+    {
+      const G4double prob = (yieldLeft > 0.) ? yields[k] / yieldLeft : 0.;
+      G4int n = 0;
+      if (prob >= 1.) { n = photLeft; }
+      else if (prob > 0. && photLeft > 0)
+      {
+        n = static_cast<G4int>(CLHEP::RandBinomial::shoot(photLeft, prob));
+      }
+      nPhotComp[k] = n;
+      photLeft -= n;
+      yieldLeft -= yields[k];
+    }
+    nPhotComp[N_timeconstants - 1] = photLeft;
+  }
+
   for (G4int scnt = 0; scnt < N_timeconstants; ++scnt)
   {
     // if there is 1 time constant it is #1, etc.
     if (scnt == 0)
     {
-      if (N_timeconstants == 1)
-      {
-        numPhot = fNumPhotons;
-      }
-      else
-      {
-        numPhot = yield1 / sum_yields * fNumPhotons;
-      }
+      numPhot = nPhotComp[0];
 
       // skip before reading time constants that may not exist
       scintIntegral = (G4PhysicsFreeVector*)((*fIntegralTable1)(indexMPT));
@@ -439,15 +458,7 @@ G4VParticleChange* G4Scintillation::PostStepDoIt(const G4Track& aTrack, const G4
     }
     else if (scnt == 1)
     {
-      // to be consistent with old version (due to double->int conversion)
-      if (N_timeconstants == 2)
-      {
-        numPhot = fNumPhotons - numPhot;
-      }
-      else
-      {
-        numPhot = yield2 / sum_yields * fNumPhotons;
-      }
+      numPhot = nPhotComp[1];
 
       scintIntegral = (G4PhysicsFreeVector*)((*fIntegralTable2)(indexMPT));
       if (!validVector(scintIntegral, scnt)) continue;
@@ -463,10 +474,7 @@ G4VParticleChange* G4Scintillation::PostStepDoIt(const G4Track& aTrack, const G4
     }
     else if (scnt == 2)
     {
-      // remainder, so that the three components sum to fNumPhotons
-      // (independent truncation lost up to 2 photons per step)
-      numPhot = fNumPhotons - G4int(yield1 / sum_yields * fNumPhotons)
-                - G4int(yield2 / sum_yields * fNumPhotons);
+      numPhot = nPhotComp[2];
 
       scintIntegral = (G4PhysicsFreeVector*)((*fIntegralTable3)(indexMPT));
       if (!validVector(scintIntegral, scnt)) continue;
