@@ -363,6 +363,17 @@ void G4QMDMeanField::CalGraduate()
       c0 * rhoa + c3 * G4Pow::GetInstance()->powA(rhoa, gamm) + cs * rhos + cl * rhoc;
   }
 
+  // m/p0 of every particle, p0 = sqrt(E^2 + 2 m V): the factor with which its potential enters the
+  // energy (R-JQMD). Each pair term below belongs to the potential of i, of j, or of both, and is
+  // weighted with the factor of that particle, so the pair forces on i and j are equal and opposite
+  // (as in G4LightIonQMDMeanField::CalGraduate).
+  std::vector<G4double> mR(system->GetTotalNumberOfParticipant());
+  for (G4int k = 0; k < system->GetTotalNumberOfParticipant(); ++k)
+  {
+    G4LorentzVector p4k = system->GetParticipant(k)->Get4Momentum();
+    mR[k] = p4k.m() / std::sqrt(p4k.e() * p4k.e() + 2 * p4k.m() * GetPotential(k));
+  }
+
   for (G4int i = 0; i < system->GetTotalNumberOfParticipant(); ++i)
   {
     const G4ThreeVector& ri = partR[i];
@@ -392,10 +403,12 @@ void G4QMDMeanField::CalGraduate()
       G4int jcharge = partCharge[j];
       G4int jnuc = partNuc[j];
 
-      G4double ccpp = c0g * rha[j][i] + c3g * rha[j][i] * (rh3d[j] + rh3d[i])
-                      + csg * rha[j][i] * jnuc * inuc * (1. - 2. * std::abs(jcharge - icharge))
-                      + cl * rhc[j][i];
-      ccpp *= mi_R;
+      // terms in both V_i and V_j: weight (mi_R + mR[j])/2; density powers: rh3d[i] in V_i, rh3d[j] in V_j
+      G4double ccpp = (c0g * rha[j][i]
+                       + csg * rha[j][i] * jnuc * inuc * (1. - 2. * std::abs(jcharge - icharge))
+                       + cl * rhc[j][i])
+                        * 0.5 * (mi_R + mR[j])
+                      + c3g * rha[j][i] * (rh3d[j] * mR[j] + rh3d[i] * mi_R);
 
       G4double grbb = -rbij[j][i];
       G4double ccrr = grbb * ccpp / eij;
