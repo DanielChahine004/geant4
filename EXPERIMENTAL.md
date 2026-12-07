@@ -15,9 +15,9 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 1 | G4Cerenkov: use the true RINDEX maximum and handle non-monotonic RINDEX | not reported | validated | bug in 11.5.0, gone here |
 | 2 | G4Evaporation: ignore closed channels in the early exit of the channel loop | 2820 | filed | bug in 11.5.0, gone here |
 | 3 | G4ExcitationHandler: keep the photon evaporation pointer valid in setters | 2816 | filed | bug in 11.5.0, gone here |
-| 4 | G4FermiBreakUpUtil: do not reject pairs by parity without the orbital (-1)^L factor | not reported | reproduced | bug in 11.5.0, gone here |
+| 4 | G4FermiBreakUpUtil: do not reject pairs by parity without the orbital (-1)^L factor | not reported | validated | bug in 11.5.0, gone here |
 | 5 | G4GEMChannel: sample the kinetic energy with a proper rejection envelope | not reported | validated | bug in 11.5.0, gone here |
-| 6 | G4ComponentGGNuclNuclXsc: read the pp inelastic cross section before the Lambda-p call | not reported | reproduced | bug in 11.5.0, gone here |
+| 6 | G4ComponentGGNuclNuclXsc: read the pp inelastic cross section before the Lambda-p call | not reported | validated | bug in 11.5.0, gone here |
 | 7 | G4IonsShenCrossSection: use the total centre-of-mass kinetic energy | 2824 | filed | bug in 11.5.0, gone here |
 | 8 | G4LightIonQMDPhysics: do not add a second proton inelastic process | 2825 | filed | bug in 11.5.0, gone here |
 | 9 | G4OpBoundaryProcess: handle TIR into the outer medium of coated surfaces | 2812 | filed | bug in 11.5.0, gone here |
@@ -27,7 +27,7 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 13 | G4OpBoundaryProcess: set A_trans in the TM-only branch of DielectricMetal | 2813 | filed | bug in 11.5.0, gone here |
 | 14 | G4OpMieHG: project old polarization instead of dividing by k.e | 2818 | filed | bug in 11.5.0, gone here |
 | 15 | G4OpBoundaryProcess: use the current photon energy for GROUPVEL at StepTooSmall | 2821 | filed | bug in 11.5.0, gone here |
-| 16 | G4QMDReaction, G4LightIonQMDReaction: sample the Be8 decay direction isotropically | not reported | reproduced | bug in 11.5.0, gone here (the code is reached only with the de-excitation handler set to fDummy, not in the default setup) |
+| 16 | G4QMDReaction, G4LightIonQMDReaction: sample the Be8 decay direction isotropically | not reported | validated | bug in 11.5.0, gone here (the code is reached only with the de-excitation handler set to fDummy, not in the default setup) |
 | 17 | G4QMDReaction: clear the system before retrying an elastic-like event | 2815 | filed | bug in 11.5.0, gone here |
 | 18 | QMD DoClusterJudgment: merge linked clusters whichever holds the smaller id | 2828 | filed | bug in 11.5.0, gone here |
 | 19 | G4LightIonQMDCollision: delete the daughters of resonance decays in binary collisions | 2826 | filed | bug in 11.5.0, gone here |
