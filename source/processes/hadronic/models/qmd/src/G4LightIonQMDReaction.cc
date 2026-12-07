@@ -1483,6 +1483,8 @@ particlename << " ratioProjTarg" << ratioProjTarg << " prob_peri:" << prob_peri 
       // itj += 1;
       continue;
     }
+    // the fragment is handed to the de-excitation with mass M + Ex: boost its products with that mass
+    nucleus_p4CM.setE(std::sqrt((it_mass + excitationE) * (it_mass + excitationE) + itpp * itpp) / GeV);
     nucleus_p4CM = randRotZ * nucleus_p4CM;  // random rotation
     // p40_afterdecay_NN += nucleus_p4CM;
     // std::cout << excitationE << " " << it_mass << " " << " location: " <<

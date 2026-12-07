@@ -509,8 +509,9 @@ G4HadFinalState* G4QMDReaction::ApplyYourself(const G4HadProjectile& projectile,
       continue;
     }
 
+    // the fragment is handed to the de-excitation with mass M + Ex: boost its products with that mass
     G4double nucleus_e =
-      std::sqrt(G4Pow::GetInstance()->powN((*it)->GetNuclearMass() / GeV, 2)
+      std::sqrt(G4Pow::GetInstance()->powN((*it)->GetNuclearMass() / GeV + (*it)->GetExcitationEnergy(), 2)
                 + G4Pow::GetInstance()->powN((*it)->Get4Momentum().vect().mag(), 2));
     G4LorentzVector nucleus_p4CM((*it)->Get4Momentum().vect(), nucleus_e);
 
