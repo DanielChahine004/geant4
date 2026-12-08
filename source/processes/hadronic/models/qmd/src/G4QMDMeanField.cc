@@ -370,8 +370,8 @@ void G4QMDMeanField::CalGraduate()
   std::vector<G4double> mR(system->GetTotalNumberOfParticipant());
   for (G4int k = 0; k < system->GetTotalNumberOfParticipant(); ++k)
   {
-    G4LorentzVector p4k = system->GetParticipant(k)->Get4Momentum();
-    mR[k] = p4k.m() / std::sqrt(p4k.e() * p4k.e() + 2 * p4k.m() * GetPotential(k));
+    const G4LorentzVector& p4k = partP4[k];
+    mR[k] = p4k.m() / std::sqrt(p4k.e() * p4k.e() + 2 * p4k.m() * partPotential[k]);
   }
 
   for (G4int i = 0; i < system->GetTotalNumberOfParticipant(); ++i)
