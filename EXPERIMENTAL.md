@@ -1,8 +1,8 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 37 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 40 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
-scintillation, de-excitation and QMD code, and four speed-ups (rows 11, 21, 31 and 36) that leave results
+scintillation, de-excitation and QMD code, and five speed-ups (rows 11, 21, 31, 36 and 40) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw), and one optional feature
 (row 37) that is off by default and changes results slightly when switched on. The Geant4
 Collaboration has not reviewed or endorsed these changes; Geant4's licence and copyright notices are unchanged.
@@ -50,13 +50,16 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 35 | G4Scintillation, G4QuasiScintillation: assign each photon to a component with a uniform draw | 2819 (correction not posted yet) | validated | totals and component shares correct at 1 to 500 photons per step, also for components with a share of 0.1% to 1.5% (change 32 gave those no photons in steps with few photons) |
 | 36 | G4ParticleHPThermalScattering: build lists once, interpolate only read angles (same results) | not reported | speed-up, no bug | output identical to 11.5.0 (1.76 million samples of 8 materials; 240000 thermal neutrons on 8 threads); the sampling call is 3.6 times faster |
 | 37 | G4ParticleHP: optional tables of the Doppler-broadened neutron elastic and capture cross sections (`/process/had/particle_hp/use_Doppler_tables`, off by default) | not reported | optional feature, no bug fix | option off: output as 11.5.0 on 8 threads (1 or 2 events in 200000 differ, as between two 11.5.0 runs). Option on: results change; table values lie up to 0.5% below the mean of the 11.5.0 sampling loop (Gd-157 capture at 100 eV), captures per neutron agree within 1.1 standard errors in a test run, CPU 3.2 to 5.4 times lower in that run; building the tables took 4 to 6 minutes there |
+| 38 | G4Scatterer: delete the shared collision list with the last scatterer only | not reported | validated | bug in 11.5.0, gone here (after another G4Scatterer is deleted, Scatter(p, p) gives products in 0 of 1000 calls in 11.5.0, 1000 of 1000 here) |
+| 39 | G4AngularDistributionPP, G4AngularDistributionNP: interpolate the cumulative distribution in the top angle bin | not reported | validated | bug in 11.5.0, gone here (top-bin samples all at 178.5 degrees in 11.5.0, spread over 178.5 to 179.5 degrees here; the other 23994993 of 24 million samples equal) |
+| 40 | G4QMDMeanField: reuse the potential of the density loop in the pair-force weights (same results) | not reported | speed-up, no bug | QMD output identical with and without the mean-field speed-ups (5 cases) |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
 
-Check on this build: for 29 changes the reproducer was built against stock 11.5.0 and against this
-branch; the bug shows in stock and is gone here. For speed-ups 11, 21 and 31 the comparison is this branch with and
-without the change: identical output for rows 21 and 31, statistically equal output for row 11. Speed-up 36 is compared
+Check on this build: for 31 changes the reproducer was built against stock 11.5.0 and against this
+branch; the bug shows in stock and is gone here. For speed-ups 11, 21, 31 and 40 the comparison is this branch with and
+without the change: identical output for rows 21, 31 and 40, statistically equal output for row 11. Speed-up 36 is compared
 with stock 11.5.0, because no other change here touches that code. Row 37 is compared with stock 11.5.0 with its
 option off and on. Known limits of row 37 with the option on: natural-uranium capture probably exceeds the table size
 limit and then uses the sampling loop; after the option changes between two runs, each thread may return one
