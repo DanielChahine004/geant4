@@ -411,29 +411,22 @@ G4VParticleChange* G4Scintillation::PostStepDoIt(const G4Track& aTrack, const G4
   };
 
   // Each photon belongs to component k with probability yield_k / sum_yields:
-  // sample the split (multinomial, as successive binomials). Truncating each
-  // share loses photons; giving the remainder to the last component
-  // over-weights that component, most of all in steps with few photons.
+  // assign every photon with one uniform draw against the cumulative yields.
+  // Truncating each share loses photons; giving the remainder to the last
+  // component over-weights that component, most of all in steps with few
+  // photons. (CLHEP::RandBinomial is not used: it returns 0 whenever n*p is
+  // below about 0.01, which starves a weak component in such steps.)
   G4int nPhotComp[3] = {fNumPhotons, 0, 0};
   if (N_timeconstants > 1)
   {
-    const G4double yields[3] = {yield1, yield2, yield3};
-    G4int photLeft = fNumPhotons;
-    G4double yieldLeft = sum_yields;
-    for (G4int k = 0; k < N_timeconstants - 1; ++k)
+    const G4double cut1 = yield1 / sum_yields;
+    const G4double cut2 = (N_timeconstants > 2) ? (yield1 + yield2) / sum_yields : 2.;
+    nPhotComp[0] = 0;
+    for (G4int i = 0; i < fNumPhotons; ++i)
     {
-      const G4double prob = (yieldLeft > 0.) ? yields[k] / yieldLeft : 0.;
-      G4int n = 0;
-      if (prob >= 1.) { n = photLeft; }
-      else if (prob > 0. && photLeft > 0)
-      {
-        n = static_cast<G4int>(CLHEP::RandBinomial::shoot(photLeft, prob));
-      }
-      nPhotComp[k] = n;
-      photLeft -= n;
-      yieldLeft -= yields[k];
+      const G4double u = G4UniformRand();
+      ++nPhotComp[(u < cut1) ? 0 : ((u < cut2) ? 1 : 2)];
     }
-    nPhotComp[N_timeconstants - 1] = photLeft;
   }
 
   for (G4int scnt = 0; scnt < N_timeconstants; ++scnt)
