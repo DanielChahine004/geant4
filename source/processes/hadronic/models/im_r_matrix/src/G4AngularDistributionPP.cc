@@ -71,7 +71,12 @@ G4double G4AngularDistributionPP::CosTheta(G4double S, G4double m_1, G4double m_
   G4double rc = dsig / delab;
   G4double b = sig[je1][0] - rc * elab[je1];
   G4double sigint1 = rc * ek + b;
-  G4double sigint2 = 0.;
+  // cumulative distribution at the upper end of the search range (ke2 = NANGLE-1): used when the
+  // sample lies above bin NANGLE-2, where the bisection below never moves ke2
+  dsig = sig[je2][ke2] - sig[je1][ke2];
+  rc = dsig / delab;
+  b = sig[je1][ke2] - rc * elab[je1];
+  G4double sigint2 = rc * ek + b;
 
   if (verboseLevel > 1)
     G4cout << "sample=" << sample << G4endl << ek << " " << ke1 << " " << ke2 << " " << sigint1
