@@ -1,6 +1,6 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 34 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 35 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and three speed-ups (rows 11, 21 and 31) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw). The Geant4
@@ -43,9 +43,10 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 29 | G4OpticalSurface: copy the Davis LUT arrays in the copy constructor and assignment | 2830 | filed | bug in 11.5.0, gone here |
 | 30 | G4OpBoundaryProcess: use the Davis tables below one degree of incidence | comment on 2814 | filed | bug in 11.5.0, gone here |
 | 31 | G4LightIonQMD: avoid redundant work in the mean-field pair loops (same results) | not reported | speed-up, no bug | QMD output identical before and after (6 cases) |
-| 32 | G4Scintillation, G4QuasiScintillation: sample the split of photons between components | 2819 (correction not posted yet) | validated | totals and component shares correct at 2, 25 and 500 photons per step |
+| 32 | G4Scintillation, G4QuasiScintillation: sample the split of photons between components | 2819 (correction not posted yet) | validated | superseded by change 35 |
 | 33 | G4QMDMeanField: make the pair forces equal and opposite | not reported | validated | bug in 11.5.0, gone here (momentum gained by an isolated moving C-12 nucleus in 100 fm/c: 1.40 MeV/c in 11.5.0, 0 here) |
 | 34 | G4QMDReaction, G4LightIonQMDReaction: boost de-excitation products with the excited mass | not reported | validated | with and without the change on this branch, 12C + 12C at 290 MeV/u: energy per event falls by 3.00 MeV in G4QMDReaction (excess 3.53 to 0.53 MeV) and by 2.48 MeV in G4LightIonQMDReaction (its balance stays 17 MeV short from other effects) |
+| 35 | G4Scintillation, G4QuasiScintillation: assign each photon to a component with a uniform draw | 2819 (correction not posted yet) | validated | totals and component shares correct at 1 to 500 photons per step, also for components with a share of 0.1% to 1.5% (change 32 gave those no photons in steps with few photons) |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
