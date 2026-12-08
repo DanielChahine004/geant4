@@ -1,8 +1,8 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 35 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 36 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
-scintillation, de-excitation and QMD code, and three speed-ups (rows 11, 21 and 31) that leave results
+scintillation, de-excitation and QMD code, and four speed-ups (rows 11, 21, 31 and 36) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw). The Geant4
 Collaboration has not reviewed or endorsed these changes; Geant4's licence and copyright notices are unchanged.
 
@@ -47,11 +47,13 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 33 | G4QMDMeanField: make the pair forces equal and opposite | not reported | validated | bug in 11.5.0, gone here (momentum gained by an isolated moving C-12 nucleus in 100 fm/c: 1.40 MeV/c in 11.5.0, 0 here) |
 | 34 | G4QMDReaction, G4LightIonQMDReaction: boost de-excitation products with the excited mass | not reported | validated | with and without the change on this branch, 12C + 12C at 290 MeV/u: energy per event falls by 3.00 MeV in G4QMDReaction (excess 3.53 to 0.53 MeV) and by 2.48 MeV in G4LightIonQMDReaction (its balance stays 17 MeV short from other effects) |
 | 35 | G4Scintillation, G4QuasiScintillation: assign each photon to a component with a uniform draw | 2819 (correction not posted yet) | validated | totals and component shares correct at 1 to 500 photons per step, also for components with a share of 0.1% to 1.5% (change 32 gave those no photons in steps with few photons) |
+| 36 | G4ParticleHPThermalScattering: build lists once, interpolate only read angles (same results) | not reported | speed-up, no bug | output identical to 11.5.0 (1.76 million samples of 8 materials; 240000 thermal neutrons on 8 threads); the sampling call is 3.6 times faster |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
 
 Check on this build: for 29 changes the reproducer was built against stock 11.5.0 and against this
-branch; the bug shows in stock and is gone here. For the 3 speed-ups the comparison is this branch with and
-without the change: identical output for rows 21 and 31, statistically equal output for row 11. Row 34 is also compared on this
+branch; the bug shows in stock and is gone here. For speed-ups 11, 21 and 31 the comparison is this branch with and
+without the change: identical output for rows 21 and 31, statistically equal output for row 11. Speed-up 36 is compared
+with stock 11.5.0, because no other change here touches that code. Row 34 is also compared on this
 branch with and without the change, because the other QMD changes here alter the events.
