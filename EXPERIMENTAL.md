@@ -1,9 +1,10 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 36 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 37 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and four speed-ups (rows 11, 21, 31 and 36) that leave results
-unchanged (row 11: statistically equal, because it removes one random draw). The Geant4
+unchanged (row 11: statistically equal, because it removes one random draw), and one optional feature
+(row 37) that is off by default and changes results slightly when switched on. The Geant4
 Collaboration has not reviewed or endorsed these changes; Geant4's licence and copyright notices are unchanged.
 
 Several fixes change physics results. Anything computed with this branch should say so and name the commit.
@@ -48,6 +49,7 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 34 | G4QMDReaction, G4LightIonQMDReaction: boost de-excitation products with the excited mass | not reported | validated | with and without the change on this branch, 12C + 12C at 290 MeV/u: energy per event falls by 3.00 MeV in G4QMDReaction (excess 3.53 to 0.53 MeV) and by 2.48 MeV in G4LightIonQMDReaction (its balance stays 17 MeV short from other effects) |
 | 35 | G4Scintillation, G4QuasiScintillation: assign each photon to a component with a uniform draw | 2819 (correction not posted yet) | validated | totals and component shares correct at 1 to 500 photons per step, also for components with a share of 0.1% to 1.5% (change 32 gave those no photons in steps with few photons) |
 | 36 | G4ParticleHPThermalScattering: build lists once, interpolate only read angles (same results) | not reported | speed-up, no bug | output identical to 11.5.0 (1.76 million samples of 8 materials; 240000 thermal neutrons on 8 threads); the sampling call is 3.6 times faster |
+| 37 | G4ParticleHP: optional tables of the Doppler-broadened neutron elastic and capture cross sections (`/process/had/particle_hp/use_Doppler_tables`, off by default) | not reported | optional feature, no bug fix | option off: output as 11.5.0 on 8 threads (1 or 2 events in 200000 differ, as between two 11.5.0 runs). Option on: results change; table values lie up to 0.5% below the mean of the 11.5.0 sampling loop (Gd-157 capture at 100 eV), captures per neutron agree within 1.1 standard errors in a test run, CPU 3.2 to 5.4 times lower in that run; building the tables took 4 to 6 minutes there |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
@@ -55,5 +57,8 @@ Review stage: `reproduced` = the bug is shown by a test program; `validated` = t
 Check on this build: for 29 changes the reproducer was built against stock 11.5.0 and against this
 branch; the bug shows in stock and is gone here. For speed-ups 11, 21 and 31 the comparison is this branch with and
 without the change: identical output for rows 21 and 31, statistically equal output for row 11. Speed-up 36 is compared
-with stock 11.5.0, because no other change here touches that code. Row 34 is also compared on this
+with stock 11.5.0, because no other change here touches that code. Row 37 is compared with stock 11.5.0 with its
+option off and on. Known limits of row 37 with the option on: natural-uranium capture probably exceeds the table size
+limit and then uses the sampling loop; after the option changes between two runs, each thread may return one
+cached value of the previous setting; start-up costs minutes for large material lists. Row 34 is also compared on this
 branch with and without the change, because the other QMD changes here alter the events.
