@@ -360,59 +360,50 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
   {
     // Select Reaction  (Inelastic, coherent, incoherent)
     const G4ParticleDefinition* pd = aTrack.GetDefinition();
-    auto dp = new G4DynamicParticle(pd, aTrack.Get4Momentum());
-    G4double total = theXSection->GetCrossSection(dp, theElement, theMaterial);
-    G4double inelastic = theXSection->GetInelasticCrossSection(dp, theElement, theMaterial);
+    G4DynamicParticle dp(pd, aTrack.Get4Momentum());
+    G4double total = theXSection->GetCrossSection(&dp, theElement, theMaterial);
+    G4double inelastic = theXSection->GetInelasticCrossSection(&dp, theElement, theMaterial);
 
-    auto inelELM = inelasticFSs->find(ielement);
-    G4bool mayBeInel = (inelELM != inelasticFSs->end());
-    auto coheELM = coherentFSs->find(ielement);
-    G4bool mayBeCohe = (coheELM != coherentFSs->end());
-    auto incoELM = incoherentFSs->find(ielement);
-    G4bool mayBeInco = (incoELM != incoherentFSs->end());
+    if (ielement >= (G4int)tsLists.size())
+    {
+      G4Exception("G4ParticleHPThermalScattering::ApplyYourself", "HAD_THERM_001", FatalException,
+                  "No thermal scattering data for this id; BuildPhysicsTable was not called");
+    }
+    const TSLists& lists = tsLists[ielement];
+    G4bool mayBeInel = lists.hasInel;
+    G4bool mayBeCohe = lists.hasCohe;
+    G4bool mayBeInco = lists.hasInco;
 
     G4double random = G4UniformRand();
     if ((total * random <= inelastic && mayBeInel) || (!mayBeCohe && !mayBeInco))
     {
       // Inelastic
 
-      std::vector<G4double> v_temp;
-      v_temp.clear();
-      for (auto it = inelELM->second->begin(); it != inelELM->second->end(); ++it)
-      {
-        v_temp.push_back(it->first);
-      }
-
-      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &v_temp);
+      G4int iL = 0, iH = 0;
+      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &lists.inelT, &iL, &iH);
       //
-      // For T_L aNEP_EPM_TL  and T_H aNEP_EPM_TH
+      // Indices of T_L and T_H
       //
-      std::vector<E_P_E_isoAng*>* vNEP_EPM_TL = nullptr;
-      std::vector<E_P_E_isoAng*>* vNEP_EPM_TH = nullptr;
+      G4int iTL = 0, iTH = 0;
 
       if (tempLH.first != 0.0 && tempLH.second != 0.0)
       {
-        vNEP_EPM_TL = inelELM->second->find(tempLH.first / kelvin)->second;
-        vNEP_EPM_TH = inelELM->second->find(tempLH.second / kelvin)->second;
+        iTL = iL;
+        iTH = iH;
       }
       else if (tempLH.first == 0.0)
       {
-        auto itm = inelELM->second->begin();
-        vNEP_EPM_TL = itm->second;
-        ++itm;
-        vNEP_EPM_TH = itm->second;
+        iTL = 0;
+        iTH = 1;
         tempLH.first = tempLH.second;
-        tempLH.second = itm->first;
+        tempLH.second = lists.inelT[1];
       }
       else if (tempLH.second == 0.0)
       {
-        auto itm = inelELM->second->end();
-        --itm;
-        vNEP_EPM_TH = itm->second;
-        --itm;
-        vNEP_EPM_TL = itm->second;
+        iTH = (G4int)lists.inelT.size() - 1;
+        iTL = iTH - 1;
         tempLH.second = tempLH.first;
-        tempLH.first = itm->first;
+        tempLH.first = lists.inelT[iTL];
       }
 
       G4double sE = 0., mu = 1.0;
@@ -422,9 +413,11 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
       std::pair<G4double, G4double> secondaryParam;
       G4double rand_temp = G4UniformRand();
       if (rand_temp < (aTemp - tempLH.first) / (tempLH.second - tempLH.first))
-        secondaryParam = sample_inelastic_E_mu(aTrack.GetKineticEnergy(), vNEP_EPM_TH);
+        secondaryParam =
+          sample_inelastic_E_mu(aTrack.GetKineticEnergy(), lists.inel[iTH], lists.inelE[iTH]);
       else
-        secondaryParam = sample_inelastic_E_mu(aTrack.GetKineticEnergy(), vNEP_EPM_TL);
+        secondaryParam =
+          sample_inelastic_E_mu(aTrack.GetKineticEnergy(), lists.inel[iTL], lists.inelE[iTL]);
 
       sE = secondaryParam.first;
       mu = secondaryParam.second;
@@ -439,22 +432,16 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
              && (!mayBeInco
                  || random * total
                       <= (inelastic
-                          + theXSection->GetCoherentCrossSection(dp, theElement, theMaterial))))
+                          + theXSection->GetCoherentCrossSection(&dp, theElement, theMaterial))))
     {
       // Coherent Elastic
 
       G4double E = aTrack.GetKineticEnergy();
 
       // T_L and T_H
-      std::vector<G4double> v_temp;
-      v_temp.clear();
-      for (auto it = coheELM->second->begin(); it != coheELM->second->end(); ++it)
-      {
-        v_temp.push_back(it->first);
-      }
-
+      G4int iL = 0, iH = 0;
       //          T_L        T_H
-      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &v_temp);
+      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &lists.coheT, &iL, &iH);
       //
       //
       // For T_L anEPM_TL  and T_H anEPM_TH
@@ -464,25 +451,23 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
 
       if (tempLH.first != 0.0 && tempLH.second != 0.0)
       {
-        pvE_p_TL = coheELM->second->find(tempLH.first / kelvin)->second;
-        pvE_p_TH = coheELM->second->find(tempLH.first / kelvin)->second;
+        pvE_p_TL = lists.cohe[iL];
+        pvE_p_TH = lists.cohe[iL];
       }
       else if (tempLH.first == 0.0)
       {
-        pvE_p_TL = coheELM->second->find(v_temp[0])->second;
-        pvE_p_TH = coheELM->second->find(v_temp[1])->second;
+        pvE_p_TL = lists.cohe[0];
+        pvE_p_TH = lists.cohe[1];
         tempLH.first = tempLH.second;
-        tempLH.second = v_temp[1];
+        tempLH.second = lists.coheT[1];
       }
       else if (tempLH.second == 0.0)
       {
-        pvE_p_TH = coheELM->second->find(v_temp.back())->second;
-        auto itv = v_temp.cend();
-        --itv;
-        --itv;
-        pvE_p_TL = coheELM->second->find(*itv)->second;
+        pvE_p_TH = lists.cohe.back();
+        G4int itv = (G4int)lists.coheT.size() - 2;
+        pvE_p_TL = lists.cohe[itv];
         tempLH.second = tempLH.first;
-        tempLH.first = *itv;
+        tempLH.first = lists.coheT[itv];
       }
       else
       {
@@ -491,9 +476,6 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
           __FILE__, __LINE__,
           "A problem is found in Thermal Scattering Data! Unexpected temperature values in data");
       }
-
-      std::vector<G4double> vE_T;
-      std::vector<G4double> vp_T;
 
       auto n1 = (G4int)pvE_p_TL->size();
 
@@ -506,16 +488,11 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
         pvE_p_T_sampled = pvE_p_TL;
 
       // 171005 fix bug, contribution from H.N. TRAN@CEA
-      for (G4int i = 0; i < n1; ++i)
-      {
-        vE_T.push_back((*pvE_p_T_sampled)[i]->first);
-        vp_T.push_back((*pvE_p_T_sampled)[i]->second);
-      }
-
+      // (energies and probabilities are read from the final state, not copied)
       G4int j = 0;
       for (G4int i = 1; i < n1; ++i)
       {
-        if (E / eV < vE_T[i])
+        if (E / eV < (*pvE_p_T_sampled)[i]->first)
         {
           j = i - 1;
           break;
@@ -527,7 +504,7 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
       G4int k = 0;
       for (G4int i = 0; i <= j; ++i)
       {
-        G4double Pi = vp_T[i] / vp_T[j];
+        G4double Pi = (*pvE_p_T_sampled)[i]->second / (*pvE_p_T_sampled)[j]->second;
         if (rand_for_mu < Pi)
         {
           k = i;
@@ -535,7 +512,7 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
         }
       }
 
-      G4double Ei = vE_T[k];
+      G4double Ei = (*pvE_p_T_sampled)[k]->first;
 
       G4double mu = 1 - 2 * Ei / (E / eV);
 
@@ -551,67 +528,58 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
       // InCoherent Elastic
 
       // T_L and T_H
-      std::vector<G4double> v_temp;
-      v_temp.clear();
-      for (auto it = incoELM->second->cbegin(); it != incoELM->second->cend(); ++it)
-      {
-        v_temp.push_back(it->first);
-      }
-
+      G4int iL = 0, iH = 0;
       //          T_L        T_H
-      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &v_temp);
+      std::pair<G4double, G4double> tempLH = find_LH(aTemp, &lists.incoT, &iL, &iH);
 
       //
       // For T_L anEPM_TL  and T_H anEPM_TH
       //
 
-      E_isoAng anEPM_TL_E;
-      E_isoAng anEPM_TH_E;
+      IsoAngView anEPM_TL_E;
+      IsoAngView anEPM_TH_E;
 
       if (tempLH.first != 0.0 && tempLH.second != 0.0)
       {
         // Interpolate TL and TH
-        anEPM_TL_E = create_E_isoAng_from_energy(
-          aTrack.GetKineticEnergy(), incoELM->second->find(tempLH.first / kelvin)->second);
-        anEPM_TH_E = create_E_isoAng_from_energy(
-          aTrack.GetKineticEnergy(), incoELM->second->find(tempLH.second / kelvin)->second);
+        anEPM_TL_E =
+          create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco[iL], lists.incoE[iL]);
+        anEPM_TH_E =
+          create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco[iH], lists.incoE[iH]);
       }
       else if (tempLH.first == 0.0)
       {
         // Extrapolate T0 and T1
-        anEPM_TL_E = create_E_isoAng_from_energy(aTrack.GetKineticEnergy(),
-                                                 incoELM->second->find(v_temp[0])->second);
-        anEPM_TH_E = create_E_isoAng_from_energy(aTrack.GetKineticEnergy(),
-                                                 incoELM->second->find(v_temp[1])->second);
+        anEPM_TL_E =
+          create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco[0], lists.incoE[0]);
+        anEPM_TH_E =
+          create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco[1], lists.incoE[1]);
         tempLH.first = tempLH.second;
-        tempLH.second = v_temp[1];
+        tempLH.second = lists.incoT[1];
       }
       else if (tempLH.second == 0.0)
       {
         // Extrapolate Tmax-1 and Tmax
-        std::size_t nn = v_temp.size();
+        std::size_t nn = lists.incoT.size();
         if (nn < 2)
         {
           return &theParticleChange;
         }
-        anEPM_TL_E = create_E_isoAng_from_energy(aTrack.GetKineticEnergy(),
-                                                 incoELM->second->find(v_temp[nn - 2])->second);
-        anEPM_TH_E = create_E_isoAng_from_energy(aTrack.GetKineticEnergy(),
-                                                 incoELM->second->find(v_temp.back())->second);
+        anEPM_TL_E = create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco[nn - 2],
+                                                   lists.incoE[nn - 2]);
+        anEPM_TH_E = create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco.back(),
+                                                   lists.incoE.back());
       }
 
-      // E_isoAng for aTemp and aTrack.GetKineticEnergy()
+      // Angles for aTemp and aTrack.GetKineticEnergy()
       G4double mu = 1.0;
 
       // New Geant4 method - Stochastic interpolation of the final state
-      E_isoAng anEPM_T_E_sampled;
       G4double rand_temp = G4UniformRand();
       if (rand_temp < (aTemp - tempLH.first) / (tempLH.second - tempLH.first))
-        anEPM_T_E_sampled = std::move(anEPM_TH_E);
+        mu = getMu(anEPM_TH_E);
       else
-        anEPM_T_E_sampled = std::move(anEPM_TL_E);
-
-      mu = getMu(&anEPM_T_E_sampled);
+        mu = getMu(anEPM_TL_E);
 
       // Set Final State
       theParticleChange.SetEnergyChange(aTrack.GetKineticEnergy());  // No energy change in Elastic
@@ -619,7 +587,6 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
       G4double sint = std::sqrt(1 - mu * mu);
       theParticleChange.SetMomentumChange(sint * std::cos(phi), sint * std::sin(phi), mu);
     }
-    delete dp;
 
     return &theParticleChange;
   }
@@ -693,31 +660,19 @@ G4ParticleHPThermalScattering::sample_inelastic_E(G4double rndm1, G4double rndm2
 //--------------------------------------------------
 std::pair<G4double, G4double>
 G4ParticleHPThermalScattering::sample_inelastic_E_mu(G4double pE,
-                                                     std::vector<E_P_E_isoAng*>* vNEP_EPM)
+                                                     std::vector<E_P_E_isoAng*>* vNEP_EPM,
+                                                     const EnergyList& energyList)
 {
   // Sample primary energy bin
-  std::map<G4double, G4int> map_energy;
-  map_energy.clear();
-  std::vector<G4double> v_energy;
-  v_energy.clear();
-  G4int i = 0;
-  for (auto itv = vNEP_EPM->cbegin(); itv != vNEP_EPM->cend(); ++itv)
-  {
-    v_energy.push_back((*itv)->energy);
-    map_energy.insert(std::pair<G4double, G4int>((*itv)->energy, i));
-    i++;
-  }
+  G4int iL = 0, iH = 0;
+  std::pair<G4double, G4double> energyLH = find_LH(pE, &energyList.energy, &iL, &iH);
 
-  std::pair<G4double, G4double> energyLH = find_LH(pE, &v_energy);
-
-  std::vector<E_P_E_isoAng*> pE_P_E_isoAng_limit(2, nullptr);
+  E_P_E_isoAng* pE_P_E_isoAng_limit[2] = {nullptr, nullptr};
 
   if (energyLH.first != 0.0 && energyLH.second != 0.0)
   {
-    auto u = map_energy.find(energyLH.first);
-    if (u != map_energy.end()) pE_P_E_isoAng_limit[0] = (*vNEP_EPM)[u->second];
-    auto w = map_energy.find(energyLH.second);
-    if (w != map_energy.end()) pE_P_E_isoAng_limit[1] = (*vNEP_EPM)[w->second];
+    pE_P_E_isoAng_limit[0] = (*vNEP_EPM)[energyList.first[iL]];
+    pE_P_E_isoAng_limit[1] = (*vNEP_EPM)[energyList.first[iH]];
   }
   else if (energyLH.first == 0.0)
   {
@@ -834,17 +789,65 @@ G4double G4ParticleHPThermalScattering::getMu(E_isoAng* anEPM)
   return result;
 }
 
-std::pair<G4double, G4double> G4ParticleHPThermalScattering::find_LH(G4double x,
-                                                                     std::vector<G4double>* aVector)
+G4double G4ParticleHPThermalScattering::getAngle(const IsoAngView& view, G4int i)
+{
+  if (view.EL == nullptr) return 0.0;  // EL->n != EH->n was reported when the view was created
+  return get_linear_interpolated(
+    view.energy, std::pair<G4double, G4double>(view.LL, view.EL->isoAngle[i]),
+    std::pair<G4double, G4double>(view.H, view.EH->isoAngle[i]));
+}
+
+// Same as getMu(E_isoAng*), with the angles interpolated only where they are read
+G4double G4ParticleHPThermalScattering::getMu(const IsoAngView& view)
+{
+  G4double random = G4UniformRand();
+  G4double result = 0.0;
+
+  auto in = G4int(random * view.n);
+
+  if (in != 0)
+  {
+    G4double mu_l = getAngle(view, in - 1);
+    G4double mu_h = getAngle(view, in);
+    result = (mu_h - mu_l) * (random * view.n - in) + mu_l;
+  }
+  else
+  {
+    G4double x = random * view.n;
+    // second random number drawn here whichever branch follows, as in getMu(E_isoAng*)
+    G4double ratio = 0.5;
+    G4double xx = G4UniformRand();
+    if (x <= ratio)
+    {
+      G4double mu_l = -1;
+      G4double mu_h = getAngle(view, 0);
+      result = (mu_h - mu_l) * xx + mu_l;
+    }
+    else
+    {
+      G4double mu_l = getAngle(view, view.n - 1);
+      G4double mu_h = 1;
+      result = (mu_h - mu_l) * xx + mu_l;
+    }
+  }
+  return result;
+}
+
+std::pair<G4double, G4double>
+G4ParticleHPThermalScattering::find_LH(G4double x, const std::vector<G4double>* aVector,
+                                       G4int* iLL, G4int* iH)
 {
   G4double LL = 0.0;
   G4double H = 0.0;
+  G4int indexLL = -1;  // index in aVector of LL, -1 if LL is 0.0
+  G4int indexH = -1;  // index in aVector of H, -1 if H is 0.0
 
   // v->size() == 1 --> LL=H=v(0)
   if (aVector->size() == 1)
   {
     LL = aVector->front();
     H = aVector->front();
+    indexLL = indexH = 0;
   }
   else
   {
@@ -856,11 +859,13 @@ std::pair<G4double, G4double> G4ParticleHPThermalScattering::find_LH(G4double x,
       if (x <= *it)
       {
         H = *it;
+        indexH = (G4int)(it - aVector->cbegin());
         if (it != aVector->cbegin())
         {
           // 2)
           it--;
           LL = *it;
+          indexLL = (G4int)(it - aVector->cbegin());
         }
         else
         {
@@ -871,9 +876,16 @@ std::pair<G4double, G4double> G4ParticleHPThermalScattering::find_LH(G4double x,
       }
     }
     // 3)
-    if (H == 0.0) LL = aVector->back();
+    if (H == 0.0)
+    {
+      LL = aVector->back();
+      indexLL = (G4int)aVector->size() - 1;
+      indexH = -1;
+    }
   }
 
+  if (iLL != nullptr) *iLL = indexLL;
+  if (iH != nullptr) *iH = indexH;
   return std::pair<G4double, G4double>(LL, H);
 }
 
@@ -979,6 +991,72 @@ E_isoAng G4ParticleHPThermalScattering::create_E_isoAng_from_energy(G4double ene
   }
 
   return anEPM_T_E;
+}
+
+// Same selection as create_E_isoAng_from_energy, without building the angle vector
+G4ParticleHPThermalScattering::IsoAngView
+G4ParticleHPThermalScattering::create_IsoAngView_from_energy(G4double energy,
+                                                             std::vector<E_isoAng*>* vEPM,
+                                                             const EnergyList& energyList)
+{
+  IsoAngView view;
+
+  G4int iL = 0, iH = 0;
+  std::pair<G4double, G4double> energyLH = find_LH(energy, &energyList.energy, &iL, &iH);
+
+  G4int indexEL = -1;
+  G4int indexEH = -1;
+
+  if (energyLH.first != 0.0 && energyLH.second != 0.0)
+  {
+    indexEL = energyList.first[iL];
+    indexEH = indexEL + 1;
+  }
+  else if (energyLH.first == 0.0)
+  {
+    indexEL = 0;
+    indexEH = 1;
+  }
+  else if (energyLH.second == 0.0)
+  {
+    indexEH = (G4int)vEPM->size() - 1;
+    indexEL = indexEH - 1;
+  }
+
+  auto size = (G4int)vEPM->size();
+  if (indexEL >= 0 && indexEH >= 0 && indexEL < size && indexEH < size)
+  {
+    // checking isoAng has proper values or not
+    //  Inelastic/FS, the first and last entries of *vEPM has all zero values.
+    if (!energyList.nonZero[indexEL]) indexEL = indexEH;
+    if (!energyList.nonZero[indexEH]) indexEH = indexEL;
+
+    const E_isoAng* panEPM_T_EL = (*vEPM)[indexEL];
+    const E_isoAng* panEPM_T_EH = (*vEPM)[indexEH];
+
+    if (panEPM_T_EL->n == panEPM_T_EH->n)
+    {
+      view.EL = panEPM_T_EL;
+      view.EH = panEPM_T_EH;
+      view.LL = energyLH.first;
+      view.H = energyLH.second;
+      view.energy = energy;
+      view.n = panEPM_T_EL->n;
+    }
+    else
+    {
+      G4Exception("G4ParticleHPThermalScattering::create_IsoAngView_from_energy", "NotSupported",
+                  JustWarning,
+                  "G4ParticleHPThermalScattering does not support yet EL->n != EH->n.");
+    }
+  }
+  else
+  {
+    G4Exception("G4ParticleHPThermalScattering::create_IsoAngView_from_energy", "HAD_THERM_000",
+                FatalException, "Pointer panEPM_T_EL or panEPM_T_EH is zero");
+  }
+
+  return view;
 }
 
 G4double
@@ -1265,7 +1343,83 @@ void G4ParticleHPThermalScattering::buildPhysicsTable()
     hpmanager->RegisterThermalScatteringInelasticFinalStates(inelasticFSs);
   }
 
+  buildLists();
+
   theXSection->BuildPhysicsTable(*(G4Neutron::Neutron()));
+}
+
+// Lists of temperatures and energies that were rebuilt at every call of ApplyYourself.
+// Built for each model instance (thread) from the final states that the master thread
+// registered in G4ParticleHPManager; the final states themselves are shared and read-only.
+void G4ParticleHPThermalScattering::buildLists()
+{
+  tsLists.clear();
+  if (coherentFSs == nullptr || incoherentFSs == nullptr || inelasticFSs == nullptr) return;
+
+  G4int maxId = -1;
+  for (const auto& it : dic)
+    if (it.second > maxId) maxId = it.second;
+  tsLists.resize(maxId + 1);
+
+  for (G4int id = 0; id <= maxId; ++id)
+  {
+    TSLists& lists = tsLists[id];
+
+    auto inelELM = inelasticFSs->find(id);
+    if (inelELM != inelasticFSs->end())
+    {
+      lists.hasInel = true;
+      for (const auto& itT : *inelELM->second)
+      {
+        lists.inelT.push_back(itT.first);
+        lists.inel.push_back(itT.second);
+        EnergyList energyList;
+        std::map<G4double, G4int> map_energy;
+        G4int i = 0;
+        for (const auto& itE : *itT.second)
+        {
+          energyList.energy.push_back(itE->energy);
+          // insert keeps the first index of a value
+          energyList.first.push_back(map_energy.insert({itE->energy, i}).first->second);
+          ++i;
+        }
+        lists.inelE.push_back(std::move(energyList));
+      }
+    }
+
+    auto coheELM = coherentFSs->find(id);
+    if (coheELM != coherentFSs->end())
+    {
+      lists.hasCohe = true;
+      for (const auto& itT : *coheELM->second)
+      {
+        lists.coheT.push_back(itT.first);
+        lists.cohe.push_back(itT.second);
+      }
+    }
+
+    auto incoELM = incoherentFSs->find(id);
+    if (incoELM != incoherentFSs->end())
+    {
+      lists.hasInco = true;
+      for (const auto& itT : *incoELM->second)
+      {
+        lists.incoT.push_back(itT.first);
+        lists.inco.push_back(itT.second);
+        EnergyList energyList;
+        std::map<G4double, G4int> map_energy;
+        G4int i = 0;
+        for (const auto& itE : *itT.second)
+        {
+          energyList.energy.push_back(itE->energy);
+          energyList.first.push_back(map_energy.insert({itE->energy, i}).first->second);
+          energyList.nonZero.push_back(check_E_isoAng(itE));
+          ++i;
+        }
+        lists.incoE.push_back(std::move(energyList));
+      }
+    }
+  }
 }
 
 G4int G4ParticleHPThermalScattering::getTS_ID(const G4Material* material, const G4Element* element)

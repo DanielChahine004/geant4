@@ -103,21 +103,56 @@ class G4ParticleHPThermalScattering : public G4HadronicInteraction
 
   private:
 
+    // Lists that were rebuilt at every call of ApplyYourself; now built once per
+    // model instance in buildPhysicsTable() (the final-state data are not copied)
+    struct EnergyList
+    {
+        std::vector<G4double> energy;  // energy of each entry
+        std::vector<G4int> first;  // first[i]: lowest j with energy[j] == energy[i]
+        std::vector<G4bool> nonZero;  // incoherent only: result of check_E_isoAng
+    };
+
+    struct TSLists  // one thermal scattering id
+    {
+        G4bool hasInel{false}, hasCohe{false}, hasInco{false};
+        std::vector<G4double> inelT, coheT, incoT;  // temperatures, in map order
+        std::vector<std::vector<E_P_E_isoAng*>*> inel;  // final states, same order
+        std::vector<std::vector<std::pair<G4double, G4double>*>*> cohe;
+        std::vector<std::vector<E_isoAng*>*> inco;
+        std::vector<EnergyList> inelE, incoE;
+    };
+
+    // Angles interpolated between two incident energies, computed where read
+    struct IsoAngView
+    {
+        const E_isoAng* EL{nullptr};
+        const E_isoAng* EH{nullptr};
+        G4double LL{0.0}, H{0.0}, energy{0.0};
+        G4int n{0};
+    };
+
     void clearCurrentFSData();
+    void buildLists();
 
     G4double getMu(E_isoAng*);
+    G4double getMu(const IsoAngView&);
     G4double getMu(G4double rndm1, G4double rndm2, E_isoAng* anEPM);
+    G4double getAngle(const IsoAngView&, G4int);
 
-    std::pair<G4double, G4double> find_LH(G4double, std::vector<G4double>*);
+    std::pair<G4double, G4double> find_LH(G4double, const std::vector<G4double>*,
+                                          G4int* iLL = nullptr, G4int* iH = nullptr);
     G4double get_linear_interpolated(G4double, std::pair<G4double, G4double>,
                                      std::pair<G4double, G4double>);
 
     E_isoAng create_E_isoAng_from_energy(G4double, std::vector<E_isoAng*>*);
+    IsoAngView create_IsoAngView_from_energy(G4double, std::vector<E_isoAng*>*,
+                                             const EnergyList&);
 
     G4double get_secondary_energy_from_E_P_E_isoAng(G4double random, E_P_E_isoAng* anE_P_E_isoAng);
 
     std::pair<G4double, G4double> sample_inelastic_E_mu(G4double pE,
-                                                        std::vector<E_P_E_isoAng*>* vNEP_EPM);
+                                                        std::vector<E_P_E_isoAng*>* vNEP_EPM,
+                                                        const EnergyList&);
     std::pair<G4double, G4int> sample_inelastic_E(G4double rndm1, G4double rndm2,
                                                   E_P_E_isoAng* anE_P_E_isoAng);
 
@@ -161,6 +196,9 @@ class G4ParticleHPThermalScattering : public G4HadronicInteraction
     // In order to judge whether the rebuilding of physics table is a necessity or not
     std::size_t nMaterial;
     std::size_t nElement;
+
+    // Per model instance (each thread has its own); indexed by thermal scattering id
+    std::vector<TSLists> tsLists;
 };
 
 #endif
