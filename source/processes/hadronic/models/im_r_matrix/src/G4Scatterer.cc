@@ -50,6 +50,7 @@ namespace
 {
 G4Mutex collisions_mutex = G4MUTEX_INITIALIZER;
 G4bool setupDone = false;
+G4int nScatterers = 0;  // live G4Scatterer objects sharing the static collision list
 }  // namespace
 
 // Declare the categories of collisions the Scatterer can handle
@@ -68,6 +69,7 @@ G4Scatterer::G4Scatterer()
     G4ForEach<theChannels>::Apply(&aR, &collisions);
     setupDone = true;
   }
+  ++nScatterers;
 }
 
 //----------------------------------------------------------------------------
@@ -75,8 +77,12 @@ G4Scatterer::G4Scatterer()
 G4Scatterer::~G4Scatterer()
 {
   G4AutoLock l(&collisions_mutex);
+  // the list is shared by all G4Scatterer objects: delete it with the last one only, and let the
+  // next constructor build it again
+  if (--nScatterers > 0) return;
   std::for_each(collisions.begin(), collisions.end(), G4Delete());
   collisions.clear();
+  setupDone = false;
 }
 
 //----------------------------------------------------------------------------
