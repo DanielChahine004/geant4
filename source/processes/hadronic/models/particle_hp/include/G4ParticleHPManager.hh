@@ -78,6 +78,7 @@ class G4ParticleHPManager
     G4bool GetUseOnlyPhotoEvaporation() const { return USE_ONLY_PHOTONEVAPORATION; }
     G4bool GetSkipMissingIsotopes() const { return SKIP_MISSING_ISOTOPES; }
     G4bool GetNeglectDoppler() const { return NEGLECT_DOPPLER; }
+    G4bool GetUseDopplerTables() const { return USE_DOPPLER_TABLES; }
     G4bool GetDoNotAdjustFinalState() const { return DO_NOT_ADJUST_FINAL_STATE; }
     G4bool GetProduceFissionFragments() const { return PRODUCE_FISSION_FRAGMENTS; }
     G4bool GetUseWendtFissionModel() const { return USE_WENDT_FISSION_MODEL; }
@@ -95,6 +96,7 @@ class G4ParticleHPManager
     void SetUseOnlyPhotoEvaporation(G4bool val) { USE_ONLY_PHOTONEVAPORATION = val; }
     void SetSkipMissingIsotopes(G4bool val) { SKIP_MISSING_ISOTOPES = val; }
     void SetNeglectDoppler(G4bool val) { NEGLECT_DOPPLER = val; }
+    void SetUseDopplerTables(G4bool val) { USE_DOPPLER_TABLES = val; }
     void SetDoNotAdjustFinalState(G4bool val) { DO_NOT_ADJUST_FINAL_STATE = val; }
     void SetProduceFissionFragments(G4bool val)
     {
@@ -271,6 +273,7 @@ class G4ParticleHPManager
     G4bool USE_ONLY_PHOTONEVAPORATION{false};
     G4bool SKIP_MISSING_ISOTOPES{false};
     G4bool NEGLECT_DOPPLER{false};
+    G4bool USE_DOPPLER_TABLES{false};
     G4bool DO_NOT_ADJUST_FINAL_STATE{false};
     G4bool PRODUCE_FISSION_FRAGMENTS{false};
     G4bool USE_WENDT_FISSION_MODEL{false};

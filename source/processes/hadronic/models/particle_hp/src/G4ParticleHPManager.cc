@@ -327,6 +327,7 @@ void G4ParticleHPManager::DumpSetting()
          << " Use only photo-evaporation      " << USE_ONLY_PHOTONEVAPORATION << G4endl
          << " Skip missing isotopes           " << SKIP_MISSING_ISOTOPES << G4endl
          << " Neglect Doppler                 " << NEGLECT_DOPPLER << G4endl
+         << " Use Doppler tables              " << USE_DOPPLER_TABLES << G4endl
          << " Do not adjust final state       " << DO_NOT_ADJUST_FINAL_STATE << G4endl
          << " Produce fission fragments       " << PRODUCE_FISSION_FRAGMENTS << G4endl
          << " Use WendtFissionModel           " << USE_WENDT_FISSION_MODEL << G4endl

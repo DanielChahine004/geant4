@@ -99,6 +99,7 @@ geant4_add_module(G4had_par_hp
     G4ParticleHPDataUsed.hh
     G4ParticleHPDeExGammas.hh
     G4ParticleHPDiscreteTwoBody.hh
+    G4ParticleHPDopplerTables.hh
     G4ParticleHPElastic.hh
     G4ParticleHPElasticData.hh
     G4ParticleHPElasticDataPT.hh
@@ -247,6 +248,7 @@ geant4_add_module(G4had_par_hp
     G4ParticleHPData.cc
     G4ParticleHPDeExGammas.cc
     G4ParticleHPDiscreteTwoBody.cc
+    G4ParticleHPDopplerTables.cc
     G4ParticleHPElastic.cc
     G4ParticleHPElasticData.cc
     G4ParticleHPElasticDataPT.cc

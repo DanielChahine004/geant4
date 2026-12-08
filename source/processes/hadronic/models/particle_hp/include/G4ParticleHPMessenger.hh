@@ -54,6 +54,7 @@ class G4ParticleHPMessenger : public G4UImessenger
     G4UIcmdWithAString* PhotoEvaCmd;
     G4UIcmdWithAString* SkipMissingCmd;
     G4UIcmdWithAString* NeglectDopplerCmd;
+    G4UIcmdWithAString* UseDopplerTablesCmd;
     G4UIcmdWithAString* DoNotAdjustFSCmd;
     G4UIcmdWithAString* ProduceFissionFragementCmd;
     G4UIcmdWithAString* WendtFissionModelCmd;

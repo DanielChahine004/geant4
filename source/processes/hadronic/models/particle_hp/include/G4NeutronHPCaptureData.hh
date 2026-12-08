@@ -93,6 +93,9 @@ class G4NeutronHPCaptureData : public G4VCrossSectionDataSet
                             G4double aT);
 
     void BuildIsotopeTables();
+
+    // Tables of the Doppler-broadened cross section (use_Doppler_tables), first instance
+    void BuildDopplerTables();
     void ClearIsotopeTables();
 
     static G4PhysicsTable* theCrossSections;

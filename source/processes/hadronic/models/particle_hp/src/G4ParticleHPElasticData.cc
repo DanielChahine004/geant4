@@ -44,7 +44,9 @@
 #include "G4Neutron.hh"
 #include "G4NucleiProperties.hh"
 #include "G4Nucleus.hh"
+#include "G4Material.hh"
 #include "G4ParticleHPData.hh"
+#include "G4ParticleHPDopplerTables.hh"
 #include "G4ParticleHPManager.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4Pow.hh"
@@ -134,6 +136,38 @@ void G4ParticleHPElasticData::BuildPhysicsTable(const G4ParticleDefinition& aP)
   }
 
   G4ParticleHPManager::GetInstance()->RegisterElasticCrossSections(theCrossSections);
+
+  BuildDopplerTables();
+}
+
+void G4ParticleHPElasticData::BuildDopplerTables()
+{
+  // with the switch on (and Doppler broadening not neglected): one table per element and
+  // temperature of the materials present; the target mass is the one GetCrossSection uses.
+  // Tables not made here are built on first use.
+  // drop the entries of the last build on every call, switch on or off: an element deleted
+  // meanwhile must not leave a table that a new element at its address would find
+  G4ParticleHPDopplerTables::Instance()->Clear(G4ParticleHPDopplerTables::kElastic);
+  if (!G4ParticleHPManager::GetInstance()->GetUseDopplerTables()
+      || G4ParticleHPManager::GetInstance()->GetNeglectDoppler())
+  {
+    return;
+  }
+  const G4double eps = 0.0001;
+  std::vector<G4ParticleHPDopplerTables::Request> requests;
+  for (const auto* material : *G4Material::GetMaterialTable())
+  {
+    for (const auto* element : *material->GetElementVector())
+    {
+      if (element->GetIndex() >= theCrossSections->size()) continue;
+      const G4double ratio =
+        G4NucleiProperties::GetNuclearMass(G4int(element->GetN() + eps), G4int(element->GetZ() + eps))
+        / G4Neutron::Neutron()->GetPDGMass();
+      requests.push_back({element, nullptr, (*theCrossSections)(element->GetIndex()), ratio,
+                          material->GetTemperature()});
+    }
+  }
+  G4ParticleHPDopplerTables::Instance()->Build(G4ParticleHPDopplerTables::kElastic, requests);
 }
 
 void G4ParticleHPElasticData::DumpPhysicsTable(const G4ParticleDefinition&)
@@ -203,6 +237,21 @@ G4double G4ParticleHPElasticData::GetCrossSection(const G4DynamicParticle* aP, c
       // factor = factor * targetV;
     }
     return ((*((*theCrossSections)(index))).GetValue(eKinetic, outOfRange)) * factor;
+  }
+
+  // Doppler-broadened cross section from the table of this element and temperature, if any
+  if (G4ParticleHPManager::GetInstance()->GetUseDopplerTables())
+  {
+    const auto* table = G4ParticleHPDopplerTables::Instance()->Lookup(
+      G4ParticleHPDopplerTables::kElastic, anE, nullptr, aT, eKinetic,
+      [&]() -> G4ParticleHPDopplerTables::Request {
+        const G4double eps = 0.0001;
+        const G4double ratio =
+          G4NucleiProperties::GetNuclearMass(G4int(anE->GetN() + eps), G4int(anE->GetZ() + eps))
+          / G4Neutron::Neutron()->GetPDGMass();
+        return {anE, nullptr, (*theCrossSections)(index), ratio, aT};
+      });
+    if (table != nullptr) return table->Value(eKinetic);
   }
 
   G4ReactionProduct theNeutron(aP->GetDefinition());

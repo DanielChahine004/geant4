@@ -69,6 +69,22 @@ G4ParticleHPMessenger::G4ParticleHPMessenger(G4ParticleHPManager* man) : manager
   NeglectDopplerCmd->SetCandidates("true false");
   NeglectDopplerCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
 
+  UseDopplerTablesCmd =
+    new G4UIcmdWithAString("/process/had/particle_hp/use_Doppler_tables", this);
+  UseDopplerTablesCmd->SetGuidance(
+    "Use tables of the Doppler-broadened elastic and capture cross sections of neutrons.");
+  UseDopplerTablesCmd->SetGuidance(
+    "They replace the sampling loop of G4ParticleHPElasticData and G4NeutronHPCaptureData.");
+  UseDopplerTablesCmd->SetGuidance(
+    "A table is built, once per element, isotope and material temperature, when the physics tables");
+  UseDopplerTablesCmd->SetGuidance(
+    "are built if this is on by then, else at its first use. No table is made when");
+  UseDopplerTablesCmd->SetGuidance(
+    "neglect_Doppler_broadening is on, nor for a temperature of 0 K. Default: false (stock behaviour).");
+  UseDopplerTablesCmd->SetParameterName("choice", false);
+  UseDopplerTablesCmd->SetCandidates("true false");
+  UseDopplerTablesCmd->AvailableForStates(G4State_PreInit, G4State_Idle);
+
   DoNotAdjustFSCmd =
     new G4UIcmdWithAString("/process/had/particle_hp/do_not_adjust_final_state", this);
   DoNotAdjustFSCmd->SetGuidance("Disable to adjust final state for getting better conservation.");
@@ -150,6 +166,7 @@ G4ParticleHPMessenger::~G4ParticleHPMessenger()
   delete PhotoEvaCmd;
   delete SkipMissingCmd;
   delete NeglectDopplerCmd;
+  delete UseDopplerTablesCmd;
   delete DoNotAdjustFSCmd;
   delete ProduceFissionFragementCmd;
   delete WendtFissionModelCmd;
@@ -248,6 +265,21 @@ void G4ParticleHPMessenger::SetNewValue(G4UIcommand* command, G4String newValue)
         G4cout
           << "    -> Go back to the default, i.e. switch on the Doppler broadening on-the-fly !"
           << G4endl;
+      }
+#endif
+    }
+  }
+
+  if (command == UseDopplerTablesCmd)
+  {
+    if (manager->GetUseDopplerTables() != bValue)
+    {
+      manager->SetUseDopplerTables(bValue);
+#ifdef G4VERBOSE
+      if (G4HadronicParameters::Instance()->GetVerboseLevel() > 0)
+      {
+        G4cout << G4endl << "=== G4ParticleHPMessenger CHANGED PARAMETER UseDopplerTables TO "
+               << bValue << " ===" << G4endl;
       }
 #endif
     }

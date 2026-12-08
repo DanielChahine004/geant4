@@ -81,6 +81,9 @@ class G4ParticleHPElasticData : public G4VCrossSectionDataSet
 
   private:
 
+    // Tables of the Doppler-broadened cross section (use_Doppler_tables), master thread
+    void BuildDopplerTables();
+
     G4PhysicsTable* theCrossSections;
     G4bool instanceOfWorker;
 

@@ -49,6 +49,7 @@
 #include "G4NucleiProperties.hh"
 #include "G4ParticleDefinition.hh"
 #include "G4ParticleHPData.hh"
+#include "G4ParticleHPDopplerTables.hh"
 #include "G4ParticleHPIsoData.hh"
 #include "G4ParticleHPManager.hh"
 #include "G4ParticleHPVector.hh"
@@ -129,8 +130,26 @@ G4double G4NeutronHPCaptureData::GetIsoCrossSection(const G4DynamicParticle* dp,
   G4double xs;
   if (nullptr != isoVec && dp->GetKineticEnergy() < emax)
   {
-    G4double isoMass = G4NucleiProperties::GetNuclearMass(A, Z) / CLHEP::neutron_mass_c2;
-    xs = DopplerAverage(dp, isoVec, isoMass, material->GetTemperature());
+    const G4double temperature = material->GetTemperature();
+    const G4ParticleHPDopplerTables::Table* table = nullptr;
+    if (fManager->GetUseDopplerTables() && !fManager->GetNeglectDoppler())
+    {
+      table = G4ParticleHPDopplerTables::Instance()->Lookup(
+        G4ParticleHPDopplerTables::kCapture, element, iso, temperature, dp->GetKineticEnergy(),
+        [&]() -> G4ParticleHPDopplerTables::Request {
+          return {element, iso, isoVec,
+                  G4NucleiProperties::GetNuclearMass(A, Z) / CLHEP::neutron_mass_c2, temperature};
+        });
+    }
+    if (nullptr != table)
+    {
+      xs = table->Value(dp->GetKineticEnergy());
+    }
+    else
+    {
+      G4double isoMass = G4NucleiProperties::GetNuclearMass(A, Z) / CLHEP::neutron_mass_c2;
+      xs = DopplerAverage(dp, isoVec, isoMass, temperature);
+    }
   }
   else
   {
@@ -280,6 +299,41 @@ void G4NeutronHPCaptureData::BuildIsotopeTables()
   }
 }
 
+void G4NeutronHPCaptureData::BuildDopplerTables()
+{
+  // with the switch on (and Doppler broadening not neglected): one table per element (and per
+  // isotope with its own data) and temperature of the materials present; the target masses are
+  // the ones GetCrossSection and GetIsoCrossSection use. Tables not made here are built on first use.
+  // drop the entries of the last build on every call, switch on or off: an element deleted
+  // meanwhile must not leave a table that a new element at its address would find
+  G4ParticleHPDopplerTables::Instance()->Clear(G4ParticleHPDopplerTables::kCapture);
+  if (!fManager->GetUseDopplerTables() || fManager->GetNeglectDoppler()) return;
+  std::vector<G4ParticleHPDopplerTables::Request> requests;
+  for (const auto* material : *G4Material::GetMaterialTable())
+  {
+    const G4double temperature = material->GetTemperature();
+    for (const auto* element : *material->GetElementVector())
+    {
+      const std::size_t idx = element->GetIndex();
+      if (idx >= theCrossSections->size()) continue;
+      const G4double ratio =
+        G4NucleiProperties::GetNuclearMass(G4int(element->GetN()), element->GetZasInt())
+        / CLHEP::neutron_mass_c2;
+      requests.push_back({element, nullptr, (*theCrossSections)(idx), ratio, temperature});
+      if (nullptr == theIsoCrossSections || idx >= theIsoCrossSections->size()) continue;
+      const auto& vecs = (*theIsoCrossSections)[idx];
+      for (std::size_t j = 0; j < element->GetNumberOfIsotopes() && j < vecs.size(); ++j)
+      {
+        const G4Isotope* iso = element->GetIsotope((G4int)j);
+        const G4double isoRatio =
+          G4NucleiProperties::GetNuclearMass(iso->GetN(), iso->GetZ()) / CLHEP::neutron_mass_c2;
+        requests.push_back({element, iso, vecs[j], isoRatio, temperature});
+      }
+    }
+  }
+  G4ParticleHPDopplerTables::Instance()->Build(G4ParticleHPDopplerTables::kCapture, requests);
+}
+
 void G4NeutronHPCaptureData::BuildPhysicsTable(const G4ParticleDefinition& p)
 {
   // the choice of the first instance
@@ -333,6 +387,7 @@ void G4NeutronHPCaptureData::BuildPhysicsTable(const G4ParticleDefinition& p)
   }
   fManager->RegisterCaptureCrossSections(theCrossSections);
   BuildIsotopeTables();
+  BuildDopplerTables();
   l.unlock();
 }
 
@@ -378,6 +433,19 @@ G4double G4NeutronHPCaptureData::GetCrossSection(const G4DynamicParticle* aP, co
   if (eKinetic >= emax)
   {
     return 0.0;
+  }
+
+  if (fManager->GetUseDopplerTables() && !fManager->GetNeglectDoppler())
+  {
+    const auto* table = G4ParticleHPDopplerTables::Instance()->Lookup(
+      G4ParticleHPDopplerTables::kCapture, anE, nullptr, aT, eKinetic,
+      [&]() -> G4ParticleHPDopplerTables::Request {
+        return {anE, nullptr, (*theCrossSections)(idx),
+                G4NucleiProperties::GetNuclearMass(G4int(anE->GetN()), anE->GetZasInt())
+                  / CLHEP::neutron_mass_c2,
+                aT};
+      });
+    if (nullptr != table) return table->Value(eKinetic);
   }
 
   G4int theA = anE->GetN();
