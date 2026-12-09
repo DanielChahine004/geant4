@@ -1,10 +1,10 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 40 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 42 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and five speed-ups (rows 11, 21, 31, 36 and 40) that leave results
-unchanged (row 11: statistically equal, because it removes one random draw), and one optional feature
-(row 37) that is off by default and changes results slightly when switched on. The Geant4
+unchanged (row 11: statistically equal, because it removes one random draw), and two optional features
+(rows 37 and 42) that are off by default and change results when switched on. The Geant4
 Collaboration has not reviewed or endorsed these changes; Geant4's licence and copyright notices are unchanged.
 
 Several fixes change physics results. Anything computed with this branch should say so and name the commit.
@@ -53,15 +53,24 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 38 | G4Scatterer: delete the shared collision list with the last scatterer only | not reported | validated | bug in 11.5.0, gone here (after another G4Scatterer is deleted, Scatter(p, p) gives products in 0 of 1000 calls in 11.5.0, 1000 of 1000 here) |
 | 39 | G4AngularDistributionPP, G4AngularDistributionNP: interpolate the cumulative distribution in the top angle bin | not reported | validated | bug in 11.5.0, gone here (top-bin samples all at 178.5 degrees in 11.5.0, spread over 178.5 to 179.5 degrees here; the other 23994993 of 24 million samples equal) |
 | 40 | G4QMDMeanField: reuse the potential of the density loop in the pair-force weights (same results) | not reported | speed-up, no bug | QMD output identical with and without the mean-field speed-ups (5 cases) |
+| 41 | G4CrossSectionDataStore: forget cached cross sections at the start of each track (store and the neutron HP capture, elastic, inelastic and fission data sets) | not reported | validated | bug in 11.5.0, gone here (ten 8-thread neutron HP runs of 200000 events differ from the 1-thread run in 0 to 2 events each in 11.5.0, 7 in all; in none here; a one-element case differs in 11.5.0, equal here; CPU time unchanged) |
+| 42 | G4LightIonQMDReaction: optional rescaling that keeps the total momentum when a fragment has negative excitation energy (`SetKeepMomentumOfNegativeExFragments(true)` or environment variable `G4LIGHTIONQMD_KEEP_MOMENTUM_EXNEG`, off by default) | not reported | optional feature, fix not validated against data | option off: output identical to this branch without the change (4 light-ion QMD and 5 QMD cases). Option on: results change; lab p_z balance of 12C+1H at 290 MeV/u goes from -22.057 +- 0.214 to -5.902 +- 0.043 MeV/c, of 12C+12C from -6.310 +- 0.307 to -6.180 +- 0.050 MeV/c (12000 events each; per-event spread 23.4 to 4.7 and 33.7 to 5.5 MeV/c); CPU time unchanged |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
 
-Check on this build: for 31 changes the reproducer was built against stock 11.5.0 and against this
+Check on this build: for 32 changes the reproducer was built against stock 11.5.0 and against this
 branch; the bug shows in stock and is gone here. For speed-ups 11, 21, 31 and 40 the comparison is this branch with and
 without the change: identical output for rows 21, 31 and 40, statistically equal output for row 11. Speed-up 36 is compared
 with stock 11.5.0, because no other change here touches that code. Row 37 is compared with stock 11.5.0 with its
 option off and on. Known limits of row 37 with the option on: natural-uranium capture probably exceeds the table size
 limit and then uses the sampling loop; after the option changes between two runs, each thread may return one
 cached value of the previous setting; start-up costs minutes for large material lists. Row 34 is also compared on this
-branch with and without the change, because the other QMD changes here alter the events.
+branch with and without the change, because the other QMD changes here alter the events. Limits of row 41: the
+probability-table data sets of `G4URRNeutrons` keep a sampled cross section outside the data sets and are not
+covered (not tested: the data are not installed); the change adds a virtual method to `G4VCrossSectionDataSet`, so
+cross-section data sets compiled against stock 11.5.0 headers must be recompiled. Row 42 is compared on this branch with
+its option off and on. Limits of row 42 with the option on: below 100 MeV/u it changes collisions strongly; against
+measured 12C fragment data at 50 and 95 MeV/u it is not closer to measurement than the stock treatment (comparison not
+independently reviewed); it restores momentum conservation and is not supported by data as an improvement; not run
+multi-threaded.
