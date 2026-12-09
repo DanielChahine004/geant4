@@ -414,6 +414,11 @@ void G4NeutronGeneralProcess::StartTracking(G4Track*)
 {
   theNumberOfInteractionLengthLeft = -1.0;
   fCurrMat = nullptr;
+  // as G4HadronicProcess::StartTracking: cached cross sections may be random
+  for (auto* xss : {fXSSInelastic, fXSSElastic, fXSSCapture})
+  {
+    if (nullptr != xss) xss->ResetCache();
+  }
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo....

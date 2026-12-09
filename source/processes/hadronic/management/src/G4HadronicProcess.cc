@@ -302,6 +302,9 @@ void G4HadronicProcess::BuildPhysicsTable(const G4ParticleDefinition& p)
 void G4HadronicProcess::StartTracking(G4Track* track)
 {
   currentMat = nullptr;
+  // a cross section cached by an earlier track, possibly of an earlier event on
+  // this thread, may come from random sampling (HP Doppler broadening)
+  theCrossSectionDataStore->ResetCache();
   currentParticle = track->GetDefinition();
   fDynParticle = track->GetDynamicParticle();
   theNumberOfInteractionLengthLeft = -1.0;

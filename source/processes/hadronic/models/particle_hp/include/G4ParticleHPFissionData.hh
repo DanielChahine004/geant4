@@ -79,6 +79,9 @@ class G4ParticleHPFissionData : public G4VCrossSectionDataSet
     void SetVerboseLevel(G4int) override;
     void CrossSectionDescription(std::ostream&) const override;
 
+    // the cached value may be a random Doppler average
+    void ResetCache() override { ke_cache = -1.0; }
+
   private:
 
     G4PhysicsTable* theCrossSections;

@@ -101,6 +101,10 @@ class G4CrossSectionDataStore
     // may be used by special processes
     inline void SetForcedElement(const G4Element*);
 
+    // forget the cached cross sections of the store and of its data sets, so that
+    // the next request recomputes them; called at the start of each track
+    void ResetCache();
+
     G4CrossSectionDataStore& operator=(const G4CrossSectionDataStore& right) = delete;
     G4CrossSectionDataStore(const G4CrossSectionDataStore&) = delete;
 

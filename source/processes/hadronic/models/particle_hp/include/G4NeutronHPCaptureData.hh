@@ -86,6 +86,9 @@ class G4NeutronHPCaptureData : public G4VCrossSectionDataSet
 
     void CrossSectionDescription(std::ostream&) const override;
 
+    // the cached value may be a random Doppler average
+    void ResetCache() override { ke_cache = -1.0; }
+
   private:
 
     // Doppler-broadened cross section of one target (element or isotope)

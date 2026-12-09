@@ -145,6 +145,11 @@ class G4VCrossSectionDataSet
 
     virtual void SetVerboseLevel(G4int value);
 
+    // Implement this method if the data set caches a value that may come from
+    // random sampling: called at the start of each track, so that the next request
+    // recomputes it and an event does not depend on earlier events on its thread
+    virtual void ResetCache() {}
+
     inline G4double GetMinKinEnergy() const;
 
     inline void SetMinKinEnergy(G4double value);

@@ -64,6 +64,18 @@ G4CrossSectionDataStore::G4CrossSectionDataStore() : nist(G4NistManager::Instanc
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo.....
 
+void G4CrossSectionDataStore::ResetCache()
+{
+  // a kinetic energy no particle has: the next GetCrossSection recomputes
+  matKinEnergy = -1.0;
+  for (auto* ds : dataSetList)
+  {
+    ds->ResetCache();
+  }
+}
+
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo.....
+
 G4double G4CrossSectionDataStore::ComputeCrossSection(const G4DynamicParticle* dp,
                                                       const G4Material* mat)
 {

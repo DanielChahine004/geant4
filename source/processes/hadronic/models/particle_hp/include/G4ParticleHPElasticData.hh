@@ -79,6 +79,9 @@ class G4ParticleHPElasticData : public G4VCrossSectionDataSet
     G4int GetVerboseLevel() const;
     void CrossSectionDescription(std::ostream&) const override;
 
+    // the cached value may be a random Doppler average
+    void ResetCache() override { ke_cache = -1.0; }
+
   private:
 
     // Tables of the Doppler-broadened cross section (use_Doppler_tables), master thread
