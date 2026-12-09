@@ -59,6 +59,8 @@
 #include "G4Scatterer.hh"
 // For Fermi break-up (AN is the default since v11.5)
 #include "G4FermiBreakUpVI.hh"
+
+#include <cstdlib>
 G4LightIonQMDReaction::G4LightIonQMDReaction()
   : G4HadronicInteraction("LightIonQMDModel"),
     system(nullptr),
@@ -72,6 +74,9 @@ G4LightIonQMDReaction::G4LightIonQMDReaction()
     frag(false),
     secID(-1)
 {
+  // Off by default; the environment variable G4LIGHTIONQMD_KEEP_MOMENTUM_EXNEG (any value) turns it on
+  if (std::getenv("G4LIGHTIONQMD_KEEP_MOMENTUM_EXNEG") != nullptr) fKeepMomentumExNeg = true;
+
   // G4LightIonQMDParameters* parameters = G4LightIonQMDParameters::GetInstance();
   // maxT_parameter = parameters->Get_maxT_parameter();
   // delT_parameter = parameters->Get_delT_parameter();
@@ -1418,6 +1423,73 @@ particlename << " ratioProjTarg" << ratioProjTarg << " prob_peri:" << prob_peri 
   G4double randAzimuthAngle = 2.0 * pi * G4UniformRand();
   G4LorentzRotation randRotZ;
   randRotZ.rotateZ(randAzimuthAngle);
+
+  // A fragment with Ex < 0 leaves as a ground-state ion (mass M, Ex = 0), so it becomes heavier by |Ex|.
+  // Conserved: the total NN-frame 4-momentum of all fragments and free particles, a fragment counted as
+  // (sqrt((M + Ex)^2 + P^2), P). The |Ex| comes from the relative motion: in the centre-of-momentum frame
+  // of the final state all momenta are scaled by one factor k < 1 that restores the total energy.
+  // No random numbers. Events without an Ex < 0 fragment are unchanged. If no k exists (relative kinetic
+  // energy below sum |Ex|) or Newton misses the root (|f(k)| >= 1e-12 eCM), fragP stays empty and the
+  // Ex < 0 treatment below (momentum not kept) applies.
+  // Only if fKeepMomentumExNeg is set (off by default: fragP stays empty and the stock treatment applies).
+  std::vector<G4ThreeVector> fragP;  // scaled fragment momenta (MeV/c), one per nucleus; empty: not used
+  if (fKeepMomentumExNeg) {
+    std::vector<G4LorentzVector> p4;  // fragments, then free particles (GeV)
+    std::vector<G4double> m2;  // squared mass after the change (GeV^2)
+    G4bool anyNeg = false;
+    for (auto* nuc : nucleuses) {
+      meanField->SetNucleus(nuc);  // computes Ex, as in the loop below
+      const G4double ex = nuc->GetExcitationEnergy();
+      const G4double mass =
+        G4IonTable::GetIonTable()->GetIonMass(nuc->GetAtomicNumber(), nuc->GetMassNumber()) / GeV;
+      const G4ThreeVector p = nuc->Get4Momentum().vect();
+      p4.emplace_back(p, std::sqrt((mass + ex) * (mass + ex) + p.mag2()));
+      m2.push_back(ex < 0.0 ? mass * mass : (mass + ex) * (mass + ex));
+      anyNeg = anyNeg || ex < 0.0;
+    }
+    const G4int nFree = anyNeg ? system->GetTotalNumberOfParticipant() : 0;
+    for (G4int i = 0; i < nFree; ++i) {
+      const G4double m = system->GetParticipant(i)->GetMass();
+      p4.push_back(system->GetParticipant(i)->Get4Momentum());
+      m2.push_back(m * m);
+    }
+    G4LorentzVector total(0.0, 0.0, 0.0, 0.0);
+    for (const auto& v : p4) total += v;
+    const G4ThreeVector toLab = total.boostVector();
+    G4double eCM = 0.0, mSum = 0.0;
+    for (std::size_t i = 0; anyNeg && i < p4.size(); ++i) {
+      p4[i].boost(-toLab);
+      eCM += p4[i].e();
+      mSum += std::sqrt(m2[i]);
+    }
+    if (anyNeg && mSum < eCM) {
+      // f(k) = sum sqrt(m2 + k^2 q^2) - eCM rises and is convex in k, f(1) > 0: Newton from k = 1 falls to the root
+      G4double k = 1.0;
+      for (G4int iter = 0; iter < 100; ++iter) {
+        G4double f = -eCM, df = 0.0;
+        for (std::size_t i = 0; i < p4.size(); ++i) {
+          const G4double q2 = p4[i].vect().mag2(), e = std::sqrt(m2[i] + k * k * q2);
+          f += e;
+          df += k * q2 / e;
+        }
+        const G4double dk = f / df;
+        k -= dk;
+        if (!(dk > 1e-15)) break;
+      }
+      G4double res = -eCM;  // f(k): k is used only if it solves f(k) = 0 to rounding
+      for (std::size_t i = 0; i < p4.size(); ++i) res += std::sqrt(m2[i] + k * k * p4[i].vect().mag2());
+      const G4bool found = k > 0.0 && k < 1.0 && std::abs(res) < 1e-12 * eCM;
+      for (std::size_t i = 0; found && i < p4.size(); ++i) {
+        const G4ThreeVector q = k * p4[i].vect();
+        G4LorentzVector v(q, std::sqrt(m2[i] + q.mag2()));
+        v.boost(toLab);
+        if (i < nucleuses.size())
+          fragP.push_back(v.vect() * GeV);
+        else
+          system->GetParticipant(G4int(i - nucleuses.size()))->SetMomentum(v.vect());
+      }
+    }
+  }
   ///////////////////////////////////////////////////////////
   // Statistical Decay Phase
   ///////////////////////////////////////////////////////////
@@ -1436,11 +1508,12 @@ particlename << " ratioProjTarg" << ratioProjTarg << " prob_peri:" << prob_peri 
     G4LorentzVector it_p4 = (*it)->Get4Momentum() * GeV;
     // G4ThreeVector crep = coulomb_repulsion[itj]*GeV;
 
-    G4ThreeVector itpp = it_p4.vect();  // + crep;
+    G4ThreeVector itpp = fragP.empty() ? it_p4.vect() : fragP[it - nucleuses.begin()];  // + crep;
     G4double itpp_mag = std::sqrt(itpp * itpp);
     G4double nucleus_e = std::sqrt(it_mass * it_mass + itpp * itpp) / GeV;
     G4LorentzVector nucleus_p4CM(itpp / GeV, nucleus_e);
     // std::cout << excitationE << " z:" << iz << " a:" << ia << " coulmb: " << crep <<std::endl;
+    if (excitationE < 0.0 && !fragP.empty()) excitationE = 0.0;  // momenta already rescaled above
     // ///////////////// 2022.03.22
     if (excitationE < 0.0)  // added by A. H.
     {

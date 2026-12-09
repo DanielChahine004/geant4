@@ -89,6 +89,11 @@ class G4LightIonQMDReaction : public G4HadronicInteraction
     void SetDT(G4double t) { deltaT = t; }
     void SetEF(G4double x) { envelopF = x; }
 
+    // Fragments with Ex < 0: keep the total 4-momentum by scaling all centre-of-momentum momenta
+    // (off by default; also on if the environment variable G4LIGHTIONQMD_KEEP_MOMENTUM_EXNEG is set)
+    void SetKeepMomentumOfNegativeExFragments(G4bool b) { fKeepMomentumExNeg = b; }
+    G4bool GetKeepMomentumOfNegativeExFragments() const { return fKeepMomentumExNeg; }
+
     void ModelDescription(std::ostream& outFile) const override;
 
   private:
@@ -152,6 +157,7 @@ class G4LightIonQMDReaction : public G4HadronicInteraction
 
     G4bool gem;
     G4bool frag;
+    G4bool fKeepMomentumExNeg = false;
     G4int secID;  // Creator model ID for the secondaries
 
     G4Scatterer* thescatterer;
