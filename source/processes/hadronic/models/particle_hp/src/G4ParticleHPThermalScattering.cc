@@ -569,6 +569,8 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
                                                    lists.incoE[nn - 2]);
         anEPM_TH_E = create_IsoAngView_from_energy(aTrack.GetKineticEnergy(), lists.inco.back(),
                                                    lists.incoE.back());
+        tempLH.first = lists.incoT[nn - 2];
+        tempLH.second = lists.incoT.back();
       }
 
       // Angles for aTemp and aTrack.GetKineticEnergy()
