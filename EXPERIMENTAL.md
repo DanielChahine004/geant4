@@ -1,6 +1,6 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 42 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 44 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and five speed-ups (rows 11, 21, 31, 36 and 40) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw), and two optional features
@@ -16,7 +16,7 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 1 | G4Cerenkov: use the true RINDEX maximum and handle non-monotonic RINDEX | not reported | validated | bug in 11.5.0, gone here |
 | 2 | G4Evaporation: ignore closed channels in the early exit of the channel loop | 2820 | filed | bug in 11.5.0, gone here |
 | 3 | G4ExcitationHandler: keep the photon evaporation pointer valid in setters | 2816 | filed | bug in 11.5.0, gone here |
-| 4 | G4FermiBreakUpUtil: do not reject pairs by parity without the orbital (-1)^L factor | not reported | validated | bug in 11.5.0, gone here |
+| 4 | G4FermiBreakUpUtil: do not reject pairs by parity without the orbital (-1)^L factor | not reported | validated | superseded by change 43 |
 | 5 | G4GEMChannel: sample the kinetic energy with a proper rejection envelope | not reported | validated | bug in 11.5.0, gone here |
 | 6 | G4ComponentGGNuclNuclXsc: read the pp inelastic cross section before the Lambda-p call | not reported | validated | bug in 11.5.0, gone here |
 | 7 | G4IonsShenCrossSection: use the total centre-of-mass kinetic energy | 2824 | filed | bug in 11.5.0, gone here |
@@ -36,7 +36,7 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 21 | G4QMDMeanField: avoid redundant work in the O(N^2) loops | not reported | validated | QMD output identical with and without the change (4 cases); 1.22 to 1.40 times faster |
 | 22 | G4Scintillation, G4QuasiScintillation: free old integral tables in BuildPhysicsTable | 2822 | filed | bug in 11.5.0, gone here |
 | 23 | G4Scintillation: return early on steps without energy deposit | 2823 | filed | bug in 11.5.0, gone here |
-| 24 | G4FermiBreakUpUtil: use a valid statistical weight for J=99 (unknown spin) levels | not reported | validated | bug in 11.5.0, gone here |
+| 24 | G4FermiBreakUpUtil: use a valid statistical weight for J=99 (unknown spin) levels | not reported | validated | superseded by change 43 |
 | 25 | G4Scintillation, G4QuasiScintillation: make the third component the remainder | 2819 | filed | superseded by change 32 |
 | 26 | G4OpBoundaryProcess: do not loop forever on a Detector_LUT Davis surface | 2829 | filed | bug in 11.5.0, gone here |
 | 27 | G4OpBoundaryProcess: index the Davis LUT blocks by the incidence angle bin | not reported | reviewed | bug in 11.5.0, gone here |
@@ -55,6 +55,8 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 40 | G4QMDMeanField: reuse the potential of the density loop in the pair-force weights (same results) | not reported | speed-up, no bug | QMD output identical with and without the mean-field speed-ups (5 cases) |
 | 41 | G4CrossSectionDataStore: forget cached cross sections at the start of each track (store and the neutron HP capture, elastic, inelastic and fission data sets) | not reported | validated | bug in 11.5.0, gone here (ten 8-thread neutron HP runs of 200000 events differ from the 1-thread run in 0 to 2 events each in 11.5.0, 7 in all; in none here; a one-element case differs in 11.5.0, equal here; CPU time unchanged) |
 | 42 | G4LightIonQMDReaction: optional rescaling that keeps the total momentum when a fragment has negative excitation energy (`SetKeepMomentumOfNegativeExFragments(true)` or environment variable `G4LIGHTIONQMD_KEEP_MOMENTUM_EXNEG`, off by default) | not reported | optional feature, fix not validated against data | option off: output identical to this branch without the change (4 light-ion QMD and 5 QMD cases). Option on: results change; lab p_z balance of 12C+1H at 290 MeV/u goes from -22.057 +- 0.214 to -5.902 +- 0.043 MeV/c, of 12C+12C from -6.310 +- 0.307 to -6.180 +- 0.050 MeV/c (12000 events each; per-event spread 23.4 to 4.7 and 33.7 to 5.5 MeV/c); CPU time unchanged |
+| 43 | G4FermiBreakUpUtil: reject identical spin-0 pairs unless J is even with positive parity; weight unknown-spin levels 1 (replaces changes 4 and 24) | not reported | validated | bug in 11.5.0, gone here (12C at 25 MeV excitation: p + 11B and n + 11C missing in 11.5.0, present here; alpha + alpha from the 8Be 18.150 MeV 1+ level allowed in 11.5.0, excluded here; unknown-spin weight check fails in 11.5.0, passes here) |
+| 44 | G4TaskRunManager: refuse to lower the number of threads after initialization (warning Run0133) | not reported | validated | bug in 11.5.0, gone here (shrinks 8 to 4 and 4 to 2 hang in 24 of 24 runs in 11.5.0, in 0 of 24 here; a request of 0 threads aborts the sub-event run manager in 3 of 3 runs in 11.5.0, in 0 of 3 here) |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
