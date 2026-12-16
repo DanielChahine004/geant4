@@ -78,7 +78,8 @@ class G4StandardCerenkovModel : public G4VXRayModel
     G4double AverageNumberOfPhotons(const G4double charge, const G4double beta,
                                     const G4double n) const
     {
-      return fRfact * charge * charge * std::max(1.0 - 1.0 / (beta * n), 0.0);
+      G4double bn = beta * n;
+      return fRfact * charge * charge * std::max(1.0 - 1.0 / (bn * bn), 0.0);
     }
 
     static std::vector<G4double>* fBetaLim;

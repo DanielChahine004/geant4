@@ -39,6 +39,9 @@
 #include "G4OpticalParameters.hh"
 #include "G4PhysicsModelCatalog.hh"
 #include "G4StandardCerenkovModel.hh"
+#include "G4Threading.hh"
+
+#include <typeinfo>
 
 std::vector<std::vector<const G4LogicalVolume*>*>* G4GeneralCerenkov::fLV = nullptr;
 std::vector<G4VXRayModel*>* G4GeneralCerenkov::fSharedModels = nullptr;
@@ -180,7 +183,7 @@ void G4GeneralCerenkov::PreparePhysicsTable(const G4ParticleDefinition&)
       }
 
       // search in external models
-      for (G4int i = 0; i < nModels; ++i)
+      for (G4int i = 0; i < nModels && i < (G4int)fLVNames->size(); ++i)
       {
         if (lvname == (*fLVNames)[i])
         {
@@ -217,6 +220,28 @@ void G4GeneralCerenkov::BuildPhysicsTable(const G4ParticleDefinition&)
   {
     return;
   }
+  // G4StandardCerenkovModel keeps its tables in static members, built by the first instance
+  // and read by volume index: a second instance would read the tables of the first one.
+  // Such setups keep the stock result: no photons.
+  G4int nStandard = 0;
+  for (auto const& mod : *fSharedModels)
+  {
+    if (nullptr != dynamic_cast<G4StandardCerenkovModel*>(mod))
+    {
+      ++nStandard;
+    }
+  }
+  if (nStandard > 1)
+  {
+    if (isInitializer)
+    {
+      G4ExceptionDescription ed;
+      ed << nStandard << " G4StandardCerenkovModel instances would share one set of tables;"
+         << " only one is supported, so no Cerenkov photons are produced.";
+      G4Exception("G4GeneralCerenkov::BuildPhysicsTable", "em0305", JustWarning, ed, "");
+    }
+    return;
+  }
 
   // worker thread
   if (!isInitializer)
@@ -225,22 +250,37 @@ void G4GeneralCerenkov::BuildPhysicsTable(const G4ParticleDefinition&)
     fModels.reserve(nModels);
     for (G4int i = 0; i < nModels; ++i)
     {
-      auto newmod = new G4VXRayModel(*((*fSharedModels)[i]));
+      // a G4VXRayModel copy produces nothing: the built-in model is created anew
+      // and reads the tables built by the master model; other models keep the stock copy
+      const G4VXRayModel& mod = *((*fSharedModels)[i]);
+      G4VXRayModel* newmod = (typeid(mod) == typeid(G4StandardCerenkovModel))
+                               ? new G4StandardCerenkovModel()
+                               : new G4VXRayModel(mod);
       fModels.push_back(newmod);
       G4double b = newmod->Initialise((*fLV)[i]);
       fBetaMin = std::min(fBetaMin, b);
     }
+    return;
   }
-  else if (verboseLevel > 0)
+  // master thread: shared models are initialised and used in sequential mode
+  fModels = *fSharedModels;
+  std::size_t nn = 0;
+  for (G4int i = 0; i < nModels; ++i)
   {
-    // needed for printout
-    std::size_t nn = 0;
-    for (G4int i = 0; i < nModels; ++i)
+    G4double b = (*fSharedModels)[i]->Initialise((*fLV)[i]);
+    fBetaMin = std::min(fBetaMin, b);
+    nn += ((*fLV)[i])->size();
+    const G4VXRayModel& mod = *((*fSharedModels)[i]);
+    if (G4Threading::IsMultithreadedApplication() && typeid(mod) != typeid(G4StandardCerenkovModel))
     {
-      G4double b = (*fSharedModels)[i]->Initialise((*fLV)[i]);
-      fBetaMin = std::min(fBetaMin, b);
-      nn += ((*fLV)[i])->size();
+      G4ExceptionDescription ed;
+      ed << "Model <" << mod.GetName() << "> is not a G4StandardCerenkovModel: worker threads"
+         << " use a G4VXRayModel copy of it, which produces no Cerenkov photons.";
+      G4Exception("G4GeneralCerenkov::BuildPhysicsTable", "em0306", JustWarning, ed, "");
     }
+  }
+  if (verboseLevel > 0)
+  {
     G4long pres = G4cout.precision();
     G4cout.precision(6);
     G4cout << "  " << GetProcessName() << std::setw(20) << "  fBetaMin=" << fBetaMin

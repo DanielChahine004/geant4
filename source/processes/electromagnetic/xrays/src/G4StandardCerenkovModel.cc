@@ -52,6 +52,35 @@ namespace
 {
 constexpr G4double minAllowedStep = 0.001 * CLHEP::mm;
 constexpr G4int nvec = 10;  // number of slices in beta of projectile
+
+// photons per unit length for charge 1 at this beta: the Frank-Tamm yield integrated
+// over the RINDEX table, with the threshold energy found inside its bin
+G4double MeanPerLength(const G4MaterialPropertyVector* rindex, G4double beta, G4double rfact)
+{
+  G4double sum = 0.0;
+  G4double e0 = rindex->Energy(0);
+  G4double n0 = (*rindex)[0];
+  G4double y0 = 1.0 - 1.0 / (beta * beta * n0 * n0);
+  for (std::size_t j = 1; j < rindex->GetVectorLength(); ++j)
+  {
+    G4double e = rindex->Energy(j);
+    G4double n = (*rindex)[j];
+    G4double y = 1.0 - 1.0 / (beta * beta * n * n);
+    if (y0 > 0.0 && y > 0.0)
+    {
+      sum += 0.5 * (y + y0) * (e - e0);
+    }
+    else if (y0 > 0.0 || y > 0.0)
+    {
+      G4double ec = e0 + (e - e0) * (1.0 / beta - n0) / (n - n0);
+      sum += (y0 > 0.0) ? 0.5 * y0 * (ec - e0) : 0.5 * y * (e - ec);
+    }
+    e0 = e;
+    n0 = n;
+    y0 = y;
+  }
+  return rfact * sum;
+}
 }  // namespace
 
 std::vector<G4double>* G4StandardCerenkovModel::fBetaLim = nullptr;
@@ -172,6 +201,8 @@ void G4StandardCerenkovModel::InitialiseModel()
       // Initialisation for charge = 1.0
       for (G4int k = 0; k < nvec; ++k)
       {
+        G4double bk = std::min(b + k * dbeta, 1.0);
+        y0 = AverageNumberOfPhotons(1.0, bk, (*rindex)[0]);
         (*((*fIntegral)[i]))[k]->resize(nn, 0.0);
         G4double sum = 0.0;
         G4double e0 = rindex->GetMinEnergy();
@@ -179,8 +210,8 @@ void G4StandardCerenkovModel::InitialiseModel()
         for (std::size_t j = 1; j < nn; ++j)
         {
           G4double e = rindex->Energy(j);
-          G4double y = AverageNumberOfPhotons(1.0, beta, (*rindex)[j]);
-          sum += 0.5 * (y - y0) * (e - e0);
+          G4double y = AverageNumberOfPhotons(1.0, bk, (*rindex)[j]);
+          sum += 0.5 * (y + y0) * (e - e0);
           y0 = y;
           e0 = e;
           (*(*((*fIntegral)[i]))[k])[j] = sum;
@@ -195,11 +226,9 @@ void G4StandardCerenkovModel::InitialiseModel()
         }
         for (std::size_t j = 1; j < nn; ++j)
         {
-          G4double y = (*(*((*fIntegral)[i]))[k])[j] / sum;
+          G4double y = (*(*((*fIntegral)[i]))[k])[j] * sum;
           (*(*((*fIntegral)[i]))[k])[j] = y;
         }
-        beta += dbeta;
-        beta = std::min(beta, 1.0);
       }
     }
   }
@@ -261,9 +290,6 @@ void G4StandardCerenkovModel::SampleXRays(std::vector<G4Track*>& out, const G4St
   G4double beta = pPreStepBeta;
   G4double b = (*fBetaLim)[pIndex];
   G4double dbeta = (1.0 - b) / (G4double)(nvec - 1);
-  G4int idx = std::max(G4int((beta - b) / dbeta), 0);
-  idx = std::min(idx, nvec - 1);
-  std::vector<G4double>* v = (*((*fIntegral)[pIndex]))[idx];
 
   G4ThreeVector pos = preStep->GetPosition();
   G4ThreeVector dpos = postStep->GetPosition() - pos;
@@ -292,29 +318,41 @@ void G4StandardCerenkovModel::SampleXRays(std::vector<G4Track*>& out, const G4St
     return;
   }
   G4double emin = rindex->Energy(0);
-  G4double mean = delta * fCharge * fCharge * (*(*fMeanNumberOfPhotons)[pIndex])[idx];
-
   for (G4int i = 0; i < nn; ++i)
   {
+    if (beta <= b)
+    {
+      break;
+    }
+    // the energy is sampled in the slice above beta and accepted with the ratio
+    // of the yields at beta and at the slice beta
+    G4double mean = delta * fCharge * fCharge * MeanPerLength(rindex, beta, fRfact);
+    G4int idx = std::min((G4int)std::ceil((beta - b) / dbeta), nvec - 1);
+    G4double bs = std::min(b + idx * dbeta, 1.0);
+    std::vector<G4double>* v = (*((*fIntegral)[pIndex]))[idx];
     G4int ngamma = (G4int)G4Poisson(mean);
     for (G4int j = 0; j < ngamma; ++j)
     {
-      G4double q = G4UniformRand();
-      G4double e = emin;
-      G4double n = (*rindex)[0];
-      if (ni > 1)
+      G4double q, e, n;
+      // Loop checking: the acceptance probability is above zero for beta above b
+      do
       {
+        q = G4UniformRand();
+        e = emin;
+        n = (*rindex)[0];
         for (std::size_t k = 1; k < ni; ++k)
         {
-          if ((*v)[k] <= q)
+          if (q <= (*v)[k])
           {
             e = rindex->Energy(k - 1);
             e += (rindex->Energy(k) - e) * (q - (*v)[k - 1]) / ((*v)[k] - (*v)[k - 1]);
             n = (*rindex)[k - 1];
             n += ((*rindex)[k] - n) * (q - (*v)[k - 1]) / ((*v)[k] - (*v)[k - 1]);
+            break;
           }
         }
-      }
+      } while (G4UniformRand() * (1.0 - 1.0 / (n * n * bs * bs))
+               > 1.0 - 1.0 / (n * n * beta * beta));
       q = G4UniformRand();
       G4double t = time + q * dt;
       G4ThreeVector posnew = pos + q * dpos;
