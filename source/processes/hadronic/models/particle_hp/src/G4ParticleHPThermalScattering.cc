@@ -452,7 +452,7 @@ G4HadFinalState* G4ParticleHPThermalScattering::ApplyYourself(const G4HadProject
       if (tempLH.first != 0.0 && tempLH.second != 0.0)
       {
         pvE_p_TL = lists.cohe[iL];
-        pvE_p_TH = lists.cohe[iL];
+        pvE_p_TH = lists.cohe[iH];
       }
       else if (tempLH.first == 0.0)
       {
