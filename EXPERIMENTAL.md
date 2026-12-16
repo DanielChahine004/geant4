@@ -1,6 +1,6 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 45 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 46 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and five speed-ups (rows 11, 21, 31, 36 and 40) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw), and two optional features
@@ -58,11 +58,12 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 43 | G4FermiBreakUpUtil: reject identical spin-0 pairs unless J is even with positive parity; weight unknown-spin levels 1 (replaces changes 4 and 24) | not reported | validated | bug in 11.5.0, gone here (12C at 25 MeV excitation: p + 11B and n + 11C missing in 11.5.0, present here; alpha + alpha from the 8Be 18.150 MeV 1+ level allowed in 11.5.0, excluded here; unknown-spin weight check fails in 11.5.0, passes here) |
 | 44 | G4TaskRunManager: refuse to lower the number of threads after initialization (warning Run0133) | not reported | validated | bug in 11.5.0, gone here (shrinks 8 to 4 and 4 to 2 hang in 24 of 24 runs in 11.5.0, in 0 of 24 here; a request of 0 threads aborts the sub-event run manager in 3 of 3 runs in 11.5.0, in 0 of 3 here) |
 | 45 | G4GeneralCerenkov: produce photons in every run mode and do not read past the list of volume names | not reported | validated | bug in 11.5.0, gone here (1 MeV electrons in liquid xenon: 0 photons in 11.5.0 sequential and multi-threaded, 5.03 +- 0.05 per event here, G4Cerenkov 4.97 +- 0.06; a crash in 11.5.0 when the first volume with optical properties is not named, none here) |
+| 46 | G4IonPhysicsPHP: end ParticleHP for d, t, He3 and alpha at 200 MeV total kinetic energy, where its data end | not reported | validated | bug in 11.5.0, gone here (QGSP_BIC_AllHP in water, alphas at 300 to 700 MeV and d, t, He3 at 300 MeV: ParticleHP takes 100 % of interactions above 200 MeV in 11.5.0, 0 % here; alphas at 100 MeV unchanged) |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
 
-Check on this build: for 33 changes the reproducer was built against stock 11.5.0 and against this
+Check on this build: for 34 changes the reproducer was built against stock 11.5.0 and against this
 branch; the bug shows in stock and is gone here. For speed-ups 11, 21, 31 and 40 the comparison is this branch with and
 without the change: identical output for rows 21, 31 and 40, statistically equal output for row 11. Speed-up 36 is compared
 with stock 11.5.0, because no other change here touches that code. Row 37 is compared with stock 11.5.0 with its
@@ -78,4 +79,5 @@ measured 12C fragment data at 50 and 95 MeV/u it is not closer to measurement th
 independently reviewed); it restores momentum conservation and is not supported by data as an improvement; not run
 multi-threaded. Limits of row 45: runs with G4GeneralCerenkov now emit photons and take 58 to 80 times longer than with
 G4Cerenkov (measured in the bug report's tests, not here); custom Cherenkov models and setups with two standard models keep
-the 11.5.0 result (no photons) with a warning.
+the 11.5.0 result (no photons) with a warning. Limit of row 46: deuterons on hydrogen at 200 to 300 MeV now go to
+Binary Cascade, although the TENDL data for that target reach 300 MeV.
