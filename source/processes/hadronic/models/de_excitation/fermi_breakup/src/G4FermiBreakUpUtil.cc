@@ -39,15 +39,14 @@ namespace G4FermiBreakUpUtil
 
 const G4double coeff = 0.6;
 
-// J = 99 in the PhotonEvaporation level data flags an unknown spin-parity
-const G4int unknownTwoSpin = 198;
+// J = 99 in the PhotonEvaporation level data means unknown spin-parity; such a level
+// gets statistical weight 1, as in Geant4 11.1 and earlier (where the reader set J = 0)
+const G4int unknownTwoSpin = 198;  // 2J for J = 99
 
-// statistical weight 2J+1; for an unknown spin the lowest value allowed
-// by the mass number is used (1 for even A, 2 for odd A)
 static G4int SpinWeight(const G4FermiFragment* f)
 {
   const G4int twoSpin = std::abs(f->TwoSpinParity());
-  return (twoSpin >= unknownTwoSpin) ? 1 + f->GetA() % 2 : twoSpin + 1;
+  return (twoSpin >= unknownTwoSpin) ? 1 : twoSpin + 1;
 }
 
 // Coulomb barrier
@@ -92,13 +91,21 @@ G4double Probability(const G4int A, const G4FermiFragment* f1, const G4FermiFrag
   return prob;
 }
 
-G4bool CheckSpinParity(const G4FermiFragment*, const G4FermiFragment*, const G4FermiFragment*)
+G4bool CheckSpinParity(const G4FermiFragment* f1, const G4FermiFragment* f2,
+                       const G4FermiFragment* f3)
 {
-  // Parity conservation requires P3 = P1*P2*(-1)^L, where L is the orbital
-  // angular momentum of the pair. Angular-momentum coupling allows both even
-  // and odd L unless at least two of the three spins are zero, and the parity
-  // of a spin-0 level is not available (TwoSpinParity() == 0). Therefore
-  // parity cannot exclude a pair.
-  return true;
+  // Parity conservation in f3 -> f1 + f2 requires P3 = P1*P2*(-1)^L, L being the orbital
+  // angular momentum of the pair; the old test P3 = P1*P2 omitted (-1)^L. For different
+  // fragments with at least two nonzero spins, L of both parities couples to J3; with two
+  // spins zero, a spin-0 level is involved, whose parity is not stored (TwoSpinParity() == 0).
+  // Two identical spin-0 fragments need L = J3 even, so J3 even and P3 = +1.
+  if (f1 != f2 || 0 != f1->TwoSpinParity()) {
+    return true;
+  }
+  const G4int twoSpin3 = f3->TwoSpinParity();
+  if (std::abs(twoSpin3) >= unknownTwoSpin) {
+    return true;
+  }
+  return (0 == twoSpin3 % 4 && twoSpin3 >= 0);
 }
 }  // namespace G4FermiBreakUpUtil
