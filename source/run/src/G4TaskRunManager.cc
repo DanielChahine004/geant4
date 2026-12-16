@@ -196,6 +196,13 @@ void G4TaskRunManager::SetNumberOfThreads(G4int n)
     }
     nworkers = forcedNwokers;
   }
+  else if (poolInitialized && n < (G4int)threadPool->size())
+  {
+    G4ExceptionDescription msg;
+    msg << "Lowering the number of threads after initialization is not supported; keeping "
+        << threadPool->size() << " threads (" << n << " requested).";
+    G4Exception("G4TaskRunManager::SetNumberOfThreads(G4int)", "Run0133", JustWarning, msg);
+  }
   else
   {
     nworkers = n;

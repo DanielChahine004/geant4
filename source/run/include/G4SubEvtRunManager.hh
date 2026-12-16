@@ -66,7 +66,7 @@ class G4SubEvtRunManager : public G4TaskRunManager
 
     // Inherited methods to re-implement for MT case
     void Initialize() override;
-    void Initialize(uint64_t nthreads) override { PTL::TaskRunManager::Initialize(nthreads); }
+    void Initialize(uint64_t nthreads) override { G4TaskRunManager::Initialize(nthreads); }
     void RunInitialization() override;
     void InitializeEventLoop(G4int n_event, const char* macroFile = nullptr,
                              G4int n_select = -1) override;

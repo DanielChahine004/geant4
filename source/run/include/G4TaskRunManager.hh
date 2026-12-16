@@ -114,7 +114,14 @@ class G4TaskRunManager : public G4MTRunManager, public PTL::TaskRunManager
     void InitializeThreadPool() override;
     G4bool ThreadPoolIsInitialized() const { return poolInitialized; }
 
-    void Initialize(uint64_t nthreads) override { PTL::TaskRunManager::Initialize(nthreads); }
+    void Initialize(uint64_t nthreads) override
+    {
+      // a shrink goes through SetNumberOfThreads, which refuses it (Run0133)
+      if (poolInitialized && nthreads < threadPool->size())
+        SetNumberOfThreads((G4int)nthreads);
+      else
+        PTL::TaskRunManager::Initialize(nthreads);
+    }
 
     void TerminateOneEvent() override;
     void ProcessOneEvent(G4int i_event) override;
