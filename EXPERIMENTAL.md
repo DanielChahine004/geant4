@@ -1,6 +1,6 @@
 # Experimental Geant4 (unofficial)
 
-This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 47 changes by
+This branch is **not an official Geant4 release**. It is Geant4 11.5.0 (tag `v11.5.0`) plus 48 changes by
 Daniel Chahine, written with AI assistance (Claude Code): bug fixes found in an audit of the optical,
 scintillation, de-excitation and QMD code, and five speed-ups (rows 11, 21, 31, 36 and 40) that leave results
 unchanged (row 11: statistically equal, because it removes one random draw), and two optional features
@@ -60,11 +60,12 @@ Each change is one commit on top of `v11.5.0`: `git log v11.5.0..experimental-11
 | 45 | G4GeneralCerenkov: produce photons in every run mode and do not read past the list of volume names | not reported | validated | bug in 11.5.0, gone here (1 MeV electrons in liquid xenon: 0 photons in 11.5.0 sequential and multi-threaded, 5.03 +- 0.05 per event here, G4Cerenkov 4.97 +- 0.06; a crash in 11.5.0 when the first volume with optical properties is not named, none here) |
 | 46 | G4IonPhysicsPHP: end ParticleHP for d, t, He3 and alpha at 200 MeV total kinetic energy, where its data end | not reported | validated | bug in 11.5.0, gone here (QGSP_BIC_AllHP in water, alphas at 300 to 700 MeV and d, t, He3 at 300 MeV: ParticleHP takes 100 % of interactions above 200 MeV in 11.5.0, 0 % here; alphas at 100 MeV unchanged) |
 | 47 | G4ParticleHPThermalScattering: sample coherent elastic at the higher temperature from the higher-temperature list | not reported | validated | bug in 11.5.0, gone here (aluminium at 293.15 K, 100 meV neutrons: mean cosine of the first coherent scatter +0.131 in 11.5.0, the 80 K data value; +0.301 here, the data value at the correct temperature mix) |
+| 48 | G4ParticleHPThermalScattering: set the temperature pair when incoherent elastic extrapolates above the highest table | not reported | validated | bug in 11.5.0, gone here (polyethylene at 450 K, tables at 293.6 and 350 K, 25.3 meV neutrons: mean cosine of the first scatter +0.474 in 11.5.0, the 293.6 K data value; +0.526 here, the 350 K value +0.523) |
 
 Review stage: `reproduced` = the bug is shown by a test program; `validated` = the fix is also shown to remove it;
 `reviewed` = an independent review agreed; `filed` = reported to Geant4 (not yet answered unless stated).
 
-Check on this build: for 35 changes the reproducer was built against stock 11.5.0 and against this
+Check on this build: for 36 changes the reproducer was built against stock 11.5.0 and against this
 branch; the bug shows in stock and is gone here. For speed-ups 11, 21, 31 and 40 the comparison is this branch with and
 without the change: identical output for rows 21, 31 and 40, statistically equal output for row 11. Speed-up 36 is compared
 with stock 11.5.0, because no other change here touches that code. Row 37 is compared with stock 11.5.0 with its
