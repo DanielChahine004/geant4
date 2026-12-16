@@ -30,8 +30,9 @@
  G4IonPhysicsPHP
  ---------------
  Similar to G4IonBinaryCascadePhysics, except that ParticleHP (for both
- cross sections and final states) is used below 200 MeV/n for deuteron,
- triton, He3 and alpha (and BIC used above 190 MeV/n for these light ions).
+ cross sections and final states) is used below 200 MeV total kinetic energy
+ (200/A MeV/n) for deuteron, triton, He3 and alpha (and BIC used above
+ 190 MeV total for these light ions).
 
  G4IonQMDPhysics
  ---------------

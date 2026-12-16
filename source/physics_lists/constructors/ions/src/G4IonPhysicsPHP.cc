@@ -106,9 +106,16 @@ void G4IonPhysicsPHP::ConstructProcess()
   theIonBC1->SetMinEnergy(0.0);  // Used for generic ions
   theIonBC1->SetMaxEnergy(maxBIC);
 
-  G4HadronicInteraction* theIonBC2 = new G4BinaryLightIonReaction(thePreCompound);
-  theIonBC2->SetMinEnergy(maxPHP - overlapPHP_BIC);  // Used for d, t, He3, alpha
-  theIonBC2->SetMaxEnergy(maxBIC);
+  // Used for d, t, He3, alpha. Models are selected by kinetic energy per nucleon
+  // (G4EnergyRangeManager), while ParticleHP data end at maxPHP total kinetic energy:
+  // the ParticleHP-BIC transition is converted to energy per nucleon, A = 2, 3, 4.
+  G4HadronicInteraction* theBC2[3];
+  for (G4int A = 2; A <= 4; ++A)
+  {
+    theBC2[A - 2] = new G4BinaryLightIonReaction(thePreCompound);
+    theBC2[A - 2]->SetMinEnergy((maxPHP - overlapPHP_BIC) / A);
+    theBC2[A - 2]->SetMaxEnergy(maxBIC);
+  }
 
   // FTFP
   G4HadronicInteraction* theFTFP = nullptr;
@@ -127,7 +134,7 @@ void G4IonPhysicsPHP::ConstructProcess()
   G4HadronicInteraction* modelDeuteronPHP =
     new G4ParticleHPInelastic(G4Deuteron::Deuteron(), "ParticleHPInelastic");
   modelDeuteronPHP->SetMinEnergy(0.0);
-  modelDeuteronPHP->SetMaxEnergy(maxPHP);
+  modelDeuteronPHP->SetMaxEnergy(maxPHP / 2);  // per nucleon
   G4ParticleHPInelasticData* theDeuteronHPInelasticData =
     new G4ParticleHPInelasticData(G4Deuteron::Deuteron());
   theDeuteronHPInelasticData->SetMinKinEnergy(0.0);
@@ -137,7 +144,7 @@ void G4IonPhysicsPHP::ConstructProcess()
   G4HadronicInteraction* modelTritonPHP =
     new G4ParticleHPInelastic(G4Triton::Triton(), "ParticleHPInelastic");
   modelTritonPHP->SetMinEnergy(0.0);
-  modelTritonPHP->SetMaxEnergy(maxPHP);
+  modelTritonPHP->SetMaxEnergy(maxPHP / 3);  // per nucleon
   G4ParticleHPInelasticData* theTritonHPInelasticData =
     new G4ParticleHPInelasticData(G4Triton::Triton());
   theTritonHPInelasticData->SetMinKinEnergy(0.0);
@@ -147,7 +154,7 @@ void G4IonPhysicsPHP::ConstructProcess()
   G4HadronicInteraction* modelHe3PHP =
     new G4ParticleHPInelastic(G4He3::He3(), "ParticleHPInelastic");
   modelHe3PHP->SetMinEnergy(0.0);
-  modelHe3PHP->SetMaxEnergy(maxPHP);
+  modelHe3PHP->SetMaxEnergy(maxPHP / 3);  // per nucleon
   G4ParticleHPInelasticData* theHe3HPInelasticData = new G4ParticleHPInelasticData(G4He3::He3());
   theHe3HPInelasticData->SetMinKinEnergy(0.0);
   theHe3HPInelasticData->SetMaxKinEnergy(maxPHP);
@@ -156,19 +163,19 @@ void G4IonPhysicsPHP::ConstructProcess()
   G4HadronicInteraction* modelAlphaPHP =
     new G4ParticleHPInelastic(G4Alpha::Alpha(), "ParticleHPInelastic");
   modelAlphaPHP->SetMinEnergy(0.0);
-  modelAlphaPHP->SetMaxEnergy(maxPHP);
+  modelAlphaPHP->SetMaxEnergy(maxPHP / 4);  // per nucleon
   G4ParticleHPInelasticData* theAlphaHPInelasticData =
     new G4ParticleHPInelasticData(G4Alpha::Alpha());
   theAlphaHPInelasticData->SetMinKinEnergy(0.0);
   theAlphaHPInelasticData->SetMaxKinEnergy(maxPHP);
 
   AddProcess("dInelastic", G4Deuteron::Deuteron(), theDeuteronHPInelasticData, modelDeuteronPHP,
-             theIonBC2, theFTFP, theNuclNuclData);
-  AddProcess("tInelastic", G4Triton::Triton(), theTritonHPInelasticData, modelTritonPHP, theIonBC2,
+             theBC2[0], theFTFP, theNuclNuclData);
+  AddProcess("tInelastic", G4Triton::Triton(), theTritonHPInelasticData, modelTritonPHP, theBC2[1],
              theFTFP, theNuclNuclData);
-  AddProcess("He3Inelastic", G4He3::He3(), theHe3HPInelasticData, modelHe3PHP, theIonBC2, theFTFP,
+  AddProcess("He3Inelastic", G4He3::He3(), theHe3HPInelasticData, modelHe3PHP, theBC2[1], theFTFP,
              theNuclNuclData);
-  AddProcess("alphaInelastic", G4Alpha::Alpha(), theAlphaHPInelasticData, modelAlphaPHP, theIonBC2,
+  AddProcess("alphaInelastic", G4Alpha::Alpha(), theAlphaHPInelasticData, modelAlphaPHP, theBC2[2],
              theFTFP, theNuclNuclData);
   AddProcess("ionInelastic", G4GenericIon::GenericIon(), nullptr, nullptr, theIonBC1, theFTFP,
              theNuclNuclData);

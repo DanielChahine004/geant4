@@ -30,10 +30,11 @@
 //
 // Author:    A.Ribon  24-May-2016
 //
-// Ion physics with ParticleHP, used below 200 MeV/n for d, t, He3, alpha;
-// Binary Cascade used above to 190 MeV/n and then FTFP at higher energies.
-// This is as G4IonPhysics, except that ParticleHP is used below 200 MeV/n
-// for d, t, He3, alpha.
+// Ion physics with ParticleHP, used below 200 MeV total kinetic energy
+// (200/A MeV/n) for d, t, He3, alpha, where its data end; Binary Cascade
+// used above 190 MeV total and then FTFP at higher energies.
+// This is as G4IonPhysics, except that ParticleHP is used below 200 MeV
+// total kinetic energy for d, t, He3, alpha.
 //
 // Modified:
 //
