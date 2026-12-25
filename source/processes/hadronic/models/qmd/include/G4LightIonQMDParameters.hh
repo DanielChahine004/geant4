@@ -55,6 +55,11 @@ class G4LightIonQMDParameters
 
     void SetMassDependentParameters(G4int proj_A, G4int targ_A, G4double Ek);  // A.H. 20260415
 
+    // Experimental-build option, off by default: scale factors read once per thread from the
+    // environment variables G4LIGHTIONQMD_SCALE_<NAME>, NAME one of WL, DELT, MAXT, ENV (applied after
+    // SetMassDependentParameters), RPN, RPP, RNN (cluster radii), ALPHA_A, ALPHA_B. Unset: no change.
+    G4bool HasScaleOverrides() const { return fAnyScale; }
+
     // GroundStateNucleus
     G4double Get_wl() const { return wl; }
     G4double Get_cl() const { return cl; }
@@ -113,6 +118,13 @@ class G4LightIonQMDParameters
     G4double Get_m_rho() const { return m_rho; }
 
     G4bool Get_RMF() const { return RMF; }
+
+  private:
+
+    void ReadScaleOverrides();
+    G4bool fAnyScale = false;
+    G4bool fMassScale = false;
+    G4double fScaleWl = 1.0, fScaleDelT = 1.0, fScaleMaxT = 1.0, fScaleEnv = 1.0;
 
   protected:
 

@@ -40,10 +40,13 @@
 #include "G4LightIonQMDParameters.hh"
 
 #include "G4Exp.hh"
+#include "G4ios.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4Pow.hh"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 G4ThreadLocal G4LightIonQMDParameters* G4LightIonQMDParameters::parameters = nullptr;
 
@@ -241,6 +244,8 @@ G4LightIonQMDParameters::G4LightIonQMDParameters()
   g0p = g0 * 2.0;
   g0isop = g0iso * 2.0;
   gtau0p = gtau0 * (eta + 1.0);
+
+  ReadScaleOverrides();
 }
 
 void G4LightIonQMDParameters::SetMassDependentParameters(G4int proj_A, G4int targ_A, G4double Ek)
@@ -281,6 +286,14 @@ void G4LightIonQMDParameters::SetMassDependentParameters(G4int proj_A, G4int tar
   s = 1.0 / (1.0 + G4Exp(-z));
   env_parameter = 1.0 + (1.3 - 1.0) * s;
 
+  if (fMassScale)
+  {
+    wl *= fScaleWl;
+    delT_parameter *= fScaleDelT;
+    maxT_parameter *= fScaleMaxT;
+    env_parameter *= fScaleEnv;
+  }
+
   // wl dependent parameters
   g0 = gsur / (2 * rho0 * pow->powA(4 * pi * wl, 1.5)) * 0.001;
   g0iso = gsuriso / (rho0 * pow->powA(4 * pi * wl, 1.5)) * 0.001;
@@ -302,4 +315,36 @@ void G4LightIonQMDParameters::SetMassDependentParameters(G4int proj_A, G4int tar
   g0p = g0 * 2.0;
   g0isop = g0iso * 2.0;
   gtau0p = gtau0 * (eta + 1.0);
+}
+
+void G4LightIonQMDParameters::ReadScaleOverrides()
+{
+  struct Item { const char* name; G4double* target; };
+  G4double rpn = 1.0, rpp = 1.0, rnn = 1.0, aa = 1.0, ab = 1.0;
+  const Item items[] = {{"WL", &fScaleWl}, {"DELT", &fScaleDelT}, {"MAXT", &fScaleMaxT},
+                        {"ENV", &fScaleEnv}, {"RPN", &rpn}, {"RPP", &rpp}, {"RNN", &rnn},
+                        {"ALPHA_A", &aa}, {"ALPHA_B", &ab}};
+  for (const auto& it : items)
+  {
+    const G4String var = G4String("G4LIGHTIONQMD_SCALE_") + it.name;
+    const char* v = std::getenv(var.c_str());
+    if (v == nullptr) continue;
+    char* end = nullptr;
+    const G4double x = std::strtod(v, &end);
+    if (end == v || *end != '\0' || !std::isfinite(x) || x <= 0.0)
+    {
+      G4ExceptionDescription ed;
+      ed << var << "=\"" << v << "\" is not a positive number";
+      G4Exception("G4LightIonQMDParameters::ReadScaleOverrides()", "LIQMD_SCALE", FatalException, ed);
+    }
+    *it.target = x;
+    fAnyScale = true;
+    G4cout << "G4LightIonQMDParameters: " << var << " = " << x << " (experimental-build option)" << G4endl;
+  }
+  fMassScale = fScaleWl != 1.0 || fScaleDelT != 1.0 || fScaleMaxT != 1.0 || fScaleEnv != 1.0;
+  cluster_radius_pn *= rpn;
+  cluster_radius_pp *= rpp;
+  cluster_radius_nn *= rnn;
+  alpha_cluster_parameter_a *= aa;
+  alpha_cluster_parameter_b *= ab;
 }
