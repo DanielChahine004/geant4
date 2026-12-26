@@ -1550,6 +1550,23 @@ particlename << " ratioProjTarg" << ratioProjTarg << " prob_peri:" << prob_peri 
       const G4ParticleDefinition* pd = G4IonTable::GetIonTable()->GetIon(iz, ia, excitationE);
       // G4cout << "pd in notBreak loop : " << pd->GetParticleName() << G4endl;
       G4LorentzVector p4_CM = randRotZ * nucleus_p4CM;
+      if (iz == 4 && ia == 8)
+      {
+        // A cold Be8 cluster is unbound too: split it into two alphas, as is done below for a Be8
+        // that comes out of the de-excitation (isotropic in the Be8 rest system)
+        const G4double m_a = G4Alpha::Alpha()->GetPDGMass();
+        const G4double e_a = 0.5 * it_mass;
+        const G4double p_a = std::sqrt(std::max(0.0, e_a * e_a - m_a * m_a));
+        const G4ThreeVector dir = G4RandomDirection();
+        for (G4int k = 0; k < 2; ++k)
+        {
+          G4LorentzVector p4_a((k == 0 ? p_a : -p_a) * dir / GeV, e_a / GeV);  // in Be8 rest system
+          G4LorentzVector p4_a_CM = CLHEP::boostOf(p4_a, p4_CM.boostVector());
+          G4LorentzVector p4_a_LAB = CLHEP::boostOf(p4_a_CM, boostBackToLAB);
+          theParticleChange.AddSecondary(new G4DynamicParticle(G4Alpha::Alpha(), p4_a_LAB * GeV));
+        }
+        continue;
+      }
       G4LorentzVector p4_LAB = CLHEP::boostOf(p4_CM, boostBackToLAB);  // Back to LAB
       G4DynamicParticle* dp = new G4DynamicParticle(pd, p4_LAB * GeV);
       theParticleChange.AddSecondary(dp);
