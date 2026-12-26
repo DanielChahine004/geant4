@@ -75,6 +75,30 @@
 
 #include "G4OpBoundaryProcess.hh"
 
+#include <complex>
+namespace {
+// Candidate fix: the totally reflected light is elliptical (Fresnel phases); a real vector can hold only a linear
+// state, so take the major axis of the ellipse, the linear state nearest to it. Basis: s = k x n, p = k x s, p' = k' x s.
+G4ThreeVector TIRPolarizationFix(const G4ThreeVector& k, const G4ThreeVector& e, const G4ThreeVector& kNew,
+                                 const G4ThreeVector& n, G4double n1, G4double n2)
+{
+  G4ThreeVector s = k.cross(n);
+  if (s.mag2() < 1e-24) return -e + 2. * (e * n) * n;  // normal incidence cannot be TIR; keep the old rule
+  s = s.unit();
+  const G4double c1 = std::abs(k * n);
+  const G4double sin2 = std::sqrt(std::max(0.0, 1. - c1 * c1)) * n1 / n2;
+  const G4double q = std::sqrt(std::max(0.0, sin2 * sin2 - 1.));
+  const std::complex<G4double> I(0., 1.);
+  const std::complex<G4double> rs = (n1 * c1 - I * n2 * q) / (n1 * c1 + I * n2 * q);
+  const std::complex<G4double> rp = (n2 * c1 - I * n1 * q) / (n2 * c1 + I * n1 * q);
+  const std::complex<G4double> Js = rs * (e * s), Jp = rp * (e * k.cross(s));
+  const G4double th = -0.5 * std::arg(Js * Js + Jp * Jp);
+  const std::complex<G4double> ph = std::polar(1.0, th);
+  const G4ThreeVector v = std::real(ph * Js) * s + std::real(ph * Jp) * kNew.cross(s);
+  return v.unit();
+}
+}  // namespace
+
 #include "G4GeometryTolerance.hh"
 #include "G4LogicalBorderSurface.hh"
 #include "G4LogicalSkinSurface.hh"
@@ -1205,8 +1229,8 @@ void G4OpBoundaryProcess::ApplyDielectricBoundaryTransition(G4bool roughnessCrit
       else
       {
         fNewMomentum = fOldMomentum - 2. * (fOldMomentum * fFacetNormal) * fFacetNormal;
-        fNewPolarization =
-          -fOldPolarization + 2. * (fOldPolarization * fFacetNormal) * fFacetNormal;
+        fNewPolarization = TIRPolarizationFix(fOldMomentum, fOldPolarization, fNewMomentum,
+                                              fFacetNormal, fRindex1, fRindex2);
       }
     }
     // NOT TIR
@@ -1546,8 +1570,8 @@ void G4OpBoundaryProcess::CoatedDielectricDielectric()
       fStatus = TotalInternalReflection;
       PdotN = fOldMomentum * fFacetNormal;
       fNewMomentum = fOldMomentum - (2. * PdotN) * fFacetNormal;
-      G4double EdotN = fOldPolarization * fFacetNormal;
-      fNewPolarization = -fOldPolarization + (2. * EdotN) * fFacetNormal;
+      fNewPolarization = TIRPolarizationFix(fOldMomentum, fOldPolarization, fNewMomentum,
+                                            fFacetNormal, fRindex1, fRindex2);
       fOldMomentum = fNewMomentum.unit();
       fOldPolarization = fNewPolarization.unit();
       done = (fNewMomentum * fGlobalNormal >= -fCarTolerance);
