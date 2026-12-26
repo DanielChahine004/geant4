@@ -79,6 +79,7 @@
 namespace {
 // Candidate fix: the totally reflected light is elliptical (Fresnel phases); a real vector can hold only a linear
 // state, so take the major axis of the ellipse, the linear state nearest to it. Basis: s = k x n, p = k x s, p' = k' x s.
+// Limit: on a coated surface it uses the bare n1/n2 phases and ignores the film's own phase.
 G4ThreeVector TIRPolarizationFix(const G4ThreeVector& k, const G4ThreeVector& e, const G4ThreeVector& kNew,
                                  const G4ThreeVector& n, G4double n1, G4double n2)
 {
