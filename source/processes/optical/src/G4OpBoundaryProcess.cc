@@ -1221,7 +1221,7 @@ void G4OpBoundaryProcess::ApplyDielectricBoundaryTransition(G4bool roughnessCrit
         E1_perp = fOldPolarization * A_trans;
         E1pp = E1_perp * A_trans;
         E1pl = fOldPolarization - E1pp;
-        E1_parl = E1pl.mag();
+        E1_parl = E1pl * (fOldMomentum.cross(A_trans));  // fix: signed, in the basis k x s used for A_paral
       }
       else
       {
@@ -1531,7 +1531,7 @@ void G4OpBoundaryProcess::CoatedDielectricDielectric()
       E1_perp = fOldPolarization * A_trans;
       E1pp = E1_perp * A_trans;
       E1pl = fOldPolarization - E1pp;
-      E1_parl = E1pl.mag();
+      E1_parl = E1pl * (fOldMomentum.cross(A_trans));  // fix: signed, in the basis k x s used for A_paral
     }
     else
     {
