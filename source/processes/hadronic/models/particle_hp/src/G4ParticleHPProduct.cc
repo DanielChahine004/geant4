@@ -55,6 +55,19 @@
 #include <algorithm>  // std::clamp
 #include <cmath>  // std::floor
 
+namespace
+{
+// floor(mean), plus one with probability equal to the remainder: E[multi] = mean.
+// No random number is drawn for an integer mean.
+G4int SampleBetweenInts(G4double mean)
+{
+  auto multi = G4int(std::floor(mean));
+  const G4double rest = mean - multi;
+  if (rest > 0. && G4UniformRand() < rest) ++multi;
+  return multi;
+}
+}  // namespace
+
 G4ParticleHPProduct::G4ParticleHPProduct()
 {
   toBeCached val;
@@ -151,12 +164,12 @@ G4int G4ParticleHPProduct::GetMultiplicity(G4double anEnergy)
   }
   else if (theMultiplicityMethod == G4HPMultiBetweenInts)
   {
-    multi = G4lrint(mean);
+    multi = SampleBetweenInts(mean);
   }
   else if (theMultiplicityMethod == G4HPMultiBernoulli)
   {
     // Heavy nuclear products are treated with Bernoulli sampling.
-    // Light products keep the original Geant4 treatment.
+    // Light products are drawn between the two integers around the mean.
     auto mc = GetMassCode();  // Z×1000 + A format
     G4int Z = G4int(mc / 1000);
     G4int A = G4int(mc - 1000 * Z);
@@ -177,15 +190,10 @@ G4int G4ParticleHPProduct::GetMultiplicity(G4double anEnergy)
     }
     else
     {
-      // Original Geant4 treatment for light products
-      if (theMultiplicityMethod == G4HPMultiPoisson)
-      {
-        multi = (G4int)G4Poisson(mean);
-      }
-      else
-      {
-        multi = G4lrint(mean);
-      }
+      // Light products (n, p, d, t, He3, alpha, gamma): one of the two integers around the
+      // mean, so that E[multi] = mean. Rounding to the nearest integer dropped every product
+      // with a mean below 0.5.
+      multi = SampleBetweenInts(mean);
     }
 #ifdef G4VERBOSE
     if (G4ParticleHPManager::GetInstance()->GetDEBUG())
